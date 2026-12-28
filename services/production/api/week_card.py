@@ -21,7 +21,9 @@ Decided here (the founder's ruling on the UAT of Your week, 25 Dec 2026, and its
   give no usual week.
 * **Each result is the sum of its trades as printed** (``scope_map.trade_nets`` over the whole
   record), so the week equals its days to the rupee.
-* **Made money** is a count, "{w} of {n} trades": a week is too few trades for a rate.
+* **Made money** is a count, "{w} of {n} trades": a week is too few trades for a rate. It
+  counts the trades its link's Winners list holds (``mx.Trip.is_win``), the rule every Winners
+  link reads, so the figure and the list it opens never differ.
 
 It opens from the Journal (its "Your week" card), not from Home (the founder's ruling of 25 Dec
 2026). The words below are D9-signed on that ruling's ticket; the templates read them from here.
@@ -207,7 +209,7 @@ def build(trips, on: date, nets=None, want: date | None = None) -> Card | None:
     earlier = sorted((w for w in by_week if w < monday), reverse=True)[:WEEKS_BACK]
     counts = [len(by_week[w]) for w in earlier]
     week_nets = [SM.printed_sum(by_week[w], printed) for w in earlier]
-    made = [_made(by_week[w], printed) for w in earlier]
+    made = [_made(by_week[w]) for w in earlier]
     enough = len(earlier) >= USUAL_FROM
     held = [t for t in trips if not t.closed_same_day]
     return Card(
@@ -215,7 +217,7 @@ def build(trips, on: date, nets=None, want: date | None = None) -> Card | None:
         friday=friday,
         trades=len(week),
         net=SM.printed_sum(week, printed),
-        made_money=_made(week, printed),
+        made_money=_made(week),
         earlier_weeks=len(earlier),
         usual_trades=statistics.median_low(counts) if enough else None,
         usual_net=_rupees(Decimal(statistics.median(week_nets))) if enough else None,
@@ -226,5 +228,7 @@ def build(trips, on: date, nets=None, want: date | None = None) -> Card | None:
     )
 
 
-def _made(week: list, printed) -> int:
-    return sum(1 for t in week if printed[t.trip_id] > 0)
+def _made(week: list) -> int:
+    """The trades the Winners list its link opens holds: ``mx.Trip.is_win``, the one rule every
+    Winners link reads, so a +₹0.40 trade that prints ₹0 is counted here as it is listed there."""
+    return sum(1 for t in week if t.is_win)

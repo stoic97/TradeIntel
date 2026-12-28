@@ -150,10 +150,13 @@ def return_to(value: str | None) -> str | None:
 # ---------- the email
 
 
-def text(day: str, open_link: str, off_link: str) -> str:
+def text(day: str, open_link: str, off_link: str, reconnect: str | None = None) -> str:
+    """The email's words. ``reconnect`` is the Dhan reconnect line, only once his Dhan key has
+    ended (``dhan_ends.email_line``): this email carries it, and no other email is sent for it."""
     when = date.fromisoformat(day)
     lead = BODY.format(weekday=WEEKDAYS[when.weekday()], date=formatting.day(day))
-    return f"{lead}\n\n{BUTTON}\n{open_link}\n\n{FOOTER}\n{off_link}\n"
+    again = f"{reconnect}\n\n" if reconnect else ""
+    return f"{lead}\n\n{BUTTON}\n{open_link}\n\n{again}{FOOTER}\n{off_link}\n"
 
 
 def _today(at: datetime) -> date:
@@ -215,7 +218,12 @@ def after_import(app, sess: Session, trader: m.Trader, written: list[m.Journal])
             return
         base = settings.public_url
         off_link = f"{base}{OFF_PATH}?token={off_token(trader.id, settings.secret_key)}"
-        body = text(journal.period_start, f"{base}{OPEN_PATH}/{journal.id}", off_link)
+        # Imported here: dhan_ends reads the Dhan connect route, which imports the broker fetch,
+        # which imports this module.
+        from services.production.api import dhan_ends
+
+        reconnect = dhan_ends.email_line(sess, trader, base)
+        body = text(journal.period_start, f"{base}{OPEN_PATH}/{journal.id}", off_link, reconnect)
         headers = unsubscribe_headers(off_link)
         key = settings.resend_api_key
         transport = getattr(app.state, "mail_transport", None)

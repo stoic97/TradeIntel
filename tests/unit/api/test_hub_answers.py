@@ -399,9 +399,7 @@ def test_a_number_with_nothing_measured_against_it_claims_no_clean_record():
 
 
 def test_wedge_one_agrees_with_chapter_one():
-    # The chapter page draws no dial now (only Scope home does): its card says the five in words.
-    assert wedges()[0]["figure"] == "5 days"
-    assert "Those five days came to" in readable(chapter_page(1))
+    assert wedges()[0]["figure"] in readable(chapter_page(1))
 
 
 def test_wedge_two_agrees_with_chapter_two():

@@ -201,6 +201,7 @@ def delete_trader(
         m.ApiKey,
         m.GoogleSignIn,
         m.RecoveryEmail,
+        m.PasswordResetToken,
         m.DayInEmailSent,
         m.RawFile,
     ):
@@ -422,6 +423,7 @@ def nothing_remains(sess: Session, store: FileStore, trader_id: int) -> list[str
         m.ApiKey,
         m.GoogleSignIn,
         m.RecoveryEmail,
+        m.PasswordResetToken,
         m.DayInEmailSent,
         m.RawFile,
         m.Import,

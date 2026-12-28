@@ -140,7 +140,9 @@ def test_the_weeks_result_is_its_trades_as_printed():
     card = build(tiny, CHRISTMAS)
     assert card is not None
     assert card.net == D(0)
-    assert card.made_money == 0  # each trade prints ₹0: not a trade that made money
+    # Made money is a count of trades, by the rule the Winners list its link opens reads
+    # (``mx.Trip.is_win``, raw net above zero): both +₹0.40 trades, though each prints ₹0.
+    assert card.made_money == 2
 
 
 def test_every_figure_opens_the_weeks_same_day_trades():
@@ -266,3 +268,35 @@ def test_held_after_is_computed_whatever_week_is_shown():
     assert build(FILE, CHRISTMAS, want=date(2026, 3, 16)).held_after == 2  # h2, h3
     assert build(FILE, CHRISTMAS, want=date(2026, 3, 16)).held == 1  # h1, opened Thu 19 Mar
     assert timedelta(days=4) == build(FILE, CHRISTMAS).friday - WEEK
+
+
+def _listed_count(said: str) -> int:
+    """The trade list's own count of the trades its filters leave: "Show trades {n} of {all}"."""
+    found = re.search(r"Show trades (\d+) of \d+ trades?\b", said)
+    assert found, "the trade list names no count"
+    return int(found.group(1))
+
+
+def test_made_money_counts_exactly_the_trades_its_link_opens_a_trade_printing_0_too(
+    client, monkeypatch
+):
+    """Megha's review of #582: a +₹0.40 trade prints ₹0, yet the trade list's Winners holds it
+    (``mx.Trip.is_win``, the rule every Winners link reads). Worked by hand: week of 23 Mar,
+    Mon p1 +0.40 and Tue p2 -100 -> 2 trades; one made money (p1), so the card says
+    "Made money 1 of 2 trades" and its link opens 1 trade."""
+    from tests.helpers.drawn_record import drawn_from
+
+    tiny = [
+        trip("p1", "2026-03-23", "09:20", "09:40", "0.40"),
+        trip("p2", "2026-03-24", "09:20", "09:40", -100),
+    ]
+    monkeypatch.setattr(W, "today", lambda: CHRISTMAS)
+    drawn_from(client, monkeypatch, tiny)
+    html = client.get(ROUTE).text
+    made = re.search(r"Made money (\d+) of (\d+) trades", words(html))
+    assert made, "no Made money figure"
+    href = "/mirror/fact/risk/trades?week=2026-03-23&amp;same_day=yes&amp;result=winners"
+    assert f'href="{href}"' in html
+    opened = _listed_count(words(client.get(href.replace("&amp;", "&")).text))
+    assert (int(made.group(1)), int(made.group(2))) == (opened, 2)
+    assert opened == 1

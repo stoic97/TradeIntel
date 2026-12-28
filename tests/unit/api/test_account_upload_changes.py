@@ -25,8 +25,7 @@ def version(trading_day: str, before: int, after: int) -> NS:
 
 
 def rows_of(page: str) -> list[str]:
-    body = page.split("<tbody>", 1)[1].split("</tbody>", 1)[0]
-    cells = re.findall(r"<tr>(.*?)</tr>", body, re.DOTALL)
+    cells = re.findall(r'<li class="ax-up__row">(.*?)</li>', page, re.DOTALL)
     return [html.unescape(" ".join(re.sub(r"<[^>]+>", " ", c).split())) for c in cells]
 
 
@@ -82,7 +81,7 @@ def test_rows_going_down_carry_a_true_minus_and_a_single_row_is_a_row():
 def test_days_that_cancel_out_print_no_rows():
     change = dv.UploadChange(rows=0, days=("2026-09-01", "2026-09-02"))
     named = f"{day('2026-09-01')}, {day('2026-09-02')}"
-    assert f"10 rows, 2 trades 2 days changed ({named})" in line(change)
+    assert f"10 rows · 2 trades 2 days changed ({named})" in line(change)
 
 
 def test_past_three_days_it_says_how_many_more():

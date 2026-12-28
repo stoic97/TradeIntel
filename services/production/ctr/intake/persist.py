@@ -38,7 +38,7 @@ from services.production.charges import declared
 from services.production.ctr.adapters import table
 from services.production.ctr.intake.pipeline import ChargesInput, ImportPlan
 from services.production.ctr.intake.row_reason import which
-from services.production.ctr.reconstruct import HELD_UNSETTLED
+from services.production.ctr.reconstruct import HELD_BEFORE_FILE, HELD_UNSETTLED
 from services.production.db import models as m
 from services.shared.positions import Position
 from services.shared.schemas import scope_v1 as s
@@ -505,6 +505,9 @@ def write_reading(
     # Kept beside the open ones, in its own words, so it is counted and never read as open.
     for _ in range(plan.held_unsettled):
         sess.add(m.OpenPosition(import_id=imp.id, description=HELD_UNSETTLED))
+    # And shares sold from a holding from before the file: counted in their own words, never open.
+    for _ in range(plan.held_before):
+        sess.add(m.OpenPosition(import_id=imp.id, description=HELD_BEFORE_FILE))
 
     for diff in plan.day_diffs:
         previous = sess.scalars(
@@ -559,15 +562,24 @@ def closes_for(
     return {(u, date.fromisoformat(d)): Decimal(c) for u, d, c in rows if (u, d) in wanted}
 
 
-def held_unsettled(sess: Session, imp: m.Import) -> int:
-    """How many options this reading held to expiry with their settlement not known yet."""
+def _kept_as(sess: Session, imp: m.Import, description: str) -> int:
     return len(
         sess.scalars(
             select(m.OpenPosition.id).where(
-                m.OpenPosition.import_id == imp.id, m.OpenPosition.description == HELD_UNSETTLED
+                m.OpenPosition.import_id == imp.id, m.OpenPosition.description == description
             )
         ).all()
     )
+
+
+def held_unsettled(sess: Session, imp: m.Import) -> int:
+    """How many options this reading held to expiry with their settlement not known yet."""
+    return _kept_as(sess, imp, HELD_UNSETTLED)
+
+
+def held_before_file(sess: Session, imp: m.Import) -> int:
+    """How many shares this reading found sold with no buy before them: held before the file."""
+    return _kept_as(sess, imp, HELD_BEFORE_FILE)
 
 
 def charges_input(sess: Session, trader: m.Trader) -> ChargesInput:

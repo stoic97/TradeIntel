@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 
-from services.production.api import formatting
+from services.production.api import peak_fall
 from services.production.api import scope_map as SM
 from services.production.api.routes_consent import trader_today
 from services.production.mirror import metrics as mx
@@ -113,6 +113,7 @@ class YearReview:
     only: Month | None  # set, and no pair, when he traded in one month only
     busiest: Hour | None
     drawdown: mx.PeakFall
+    drawdown_printed: Decimal  # the fall as the money page prints it (peak_fall.printed)
     adherence: rule_adherence.Adherence | None  # None when he set no rules
 
 
@@ -182,13 +183,6 @@ def drawdown_of(trips: list[mx.Trip]) -> mx.PeakFall:
     return mx.fall_from_peak(trips)
 
 
-def fall_printed(fall: mx.PeakFall) -> Decimal:
-    """The fall as Home's "Biggest drop" card prints the same drop: its peak and its bottom each cut
-    as every rupee figure is, the fall their difference (``formatting.printed_parts``)."""
-    peak = fall.points[fall.first - 1][1] if fall.first >= 1 else Decimal(0)
-    return -formatting.printed_parts([-fall.amount], start=peak)[0]
-
-
 def adherence_of(rules: list | None, trips: list[mx.Trip]) -> rule_adherence.Adherence | None:
     """Rule adherence over the year (``rules.rule_adherence``); None when he set no rules."""
     if not rules:
@@ -210,6 +204,7 @@ def build(
     high, high_label, low, low_label = month_pair(months)
     # The one shared figure: same-day trades only, as on Your numbers.
     counted = mx.months_made_money(mine)
+    fall = drawdown_of(mine)
     return YearReview(
         year=year,
         trades=len(mine),
@@ -223,7 +218,8 @@ def build(
         low_label=low_label,
         only=months[0] if len(months) == 1 else None,
         busiest=_busiest(mine),
-        drawdown=drawdown_of(mine),
+        drawdown=fall,
+        drawdown_printed=peak_fall.printed(fall, mine, SM.trade_nets(mine)),
         adherence=adherence_of(rules, mine),
     )
 

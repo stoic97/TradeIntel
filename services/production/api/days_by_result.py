@@ -1,7 +1,7 @@
 """All his trading days by result, for the worst-days page: one bar per rupee band.
 
-A day's net is the worst-days page's own (``metrics.daily_series``, the one place a day's net is
-decided); nothing here counts a new figure. Decided here:
+A day's net is the worst-days page's own (``metrics.same_day_series``, the same-day trades the
+worst and best days are picked from); nothing here counts a new figure. Decided here:
 
 * **Green, red and flat** go by the rupee a day prints: a day under one rupee either way prints
   as ₹0 and is flat, as its figure is plain (``formatting.tone``).
@@ -14,6 +14,8 @@ decided); nothing here counts a new figure. Decided here:
   edge.
 * **Under five days** (the worst-days page's own threshold, ``scope_map.title_of``) there is no
   chart, and the page says so in one line.
+* **A day opens the trades its figure counts**: its day page, or, on a day he also opened a
+  position he held past it, that day's same-day trades alone.
 
 The words a trader reads are D9-signed on the ticket that built this.
 """
@@ -26,7 +28,7 @@ from decimal import ROUND_CEILING, Decimal
 
 from markupsafe import Markup, escape
 
-from services.production.api import charts, formatting
+from services.production.api import charts, formatting, trade_list
 from services.production.api.figures import Figure
 from services.production.mirror.metrics import DayNet
 
@@ -67,6 +69,7 @@ class View:
     step: Decimal
     bands: tuple[Band, ...]
     enough: bool
+    held_days: frozenset[str] = frozenset()  # days he opened a position he held past the day
 
     @property
     def drawn(self) -> Markup:
@@ -79,6 +82,12 @@ class View:
     def anchor(self, i: int) -> str:
         return anchor(i)
 
+    def opens(self, day: str) -> str:
+        """The trades a day's figure counts, and no other."""
+        if day in self.held_days:
+            return trade_list.range_href(day, day, same_day="yes")
+        return f"/mirror/day/{day}"
+
 
 def _flat(net: Decimal) -> bool:
     return formatting.tone(net) == "plain"
@@ -88,8 +97,9 @@ def _how_many(extent: Decimal, step: Decimal) -> int:
     return int((extent / step).to_integral_value(rounding=ROUND_CEILING)) if extent > 0 else 0
 
 
-def view(days: Sequence[DayNet]) -> View:
-    """His days counted green, red and flat, and the non-flat ones put in round rupee bands."""
+def view(days: Sequence[DayNet], held_days: frozenset[str] = frozenset()) -> View:
+    """His days counted green, red and flat, and the non-flat ones put in round rupee bands.
+    ``held_days`` are the days he opened a position he held past the day."""
     moved = [d for d in days if not _flat(d.net)]
     flat = len(days) - len(moved)
     green = sum(1 for d in moved if d.net > 0)
@@ -110,7 +120,7 @@ def view(days: Sequence[DayNet]) -> View:
         bands.append(
             Band(low, high, "gain", tuple(d for d in moved if d.net > 0 and low < d.net <= high))
         )
-    return View(green, red, flat, step, tuple(bands), True)
+    return View(green, red, flat, step, tuple(bands), True, held_days)
 
 
 def anchor(i: int) -> str:

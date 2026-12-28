@@ -1,7 +1,7 @@
 """TICKET-1049: the day page and the worst days, proven on the rendered page.
 
 Follow-up to the days-you-can-replay ticket. The later-close sentence is read off the day page;
-the worst-days page and the chapter 1 card say which day a trade counts on; the rings and "You
+the worst-days page and the chapter 1 card say how many held positions they leave out; the rings and "You
 switched ..." count switches in one order, the order the trades were opened; a one-day record
 draws no empty day navigation; "five" is never printed for fewer than five days; the worst
 days' text table and their run-page sentences are read off the page.
@@ -65,9 +65,8 @@ def trip(tid: str, opened: str, closed: str, net: int, side: str) -> mx.Trip:
 #   Mon 2 Mar  a1 CE 09:20-09:30 +500   a2 PE 09:31-09:40 -300
 #              o1 CE opened 14:00, closed Tue 3 Mar 10:00 -800
 #   Tue 3 Mar  b1 PE 09:20-09:30 -100
-# By the day he opened (the worst-days page): 2 Mar -600 (a1 a2 o1), 3 Mar -100 (b1).
-# By the day he closed (Your numbers):        2 Mar +200 (a1 a2),    3 Mar -900 (o1 b1).
-# So the worst day is 2 Mar on the one and 3 Mar on the other: two figures, not one.
+# Same-day trades only (the worst-days page and Your numbers): 2 Mar +200 (a1 a2), 3 Mar -100
+# (b1). The held o1 is in neither, so the worst day is 3 Mar on both.
 OVERNIGHT = [
     trip("a1", "2026-03-02T09:20", "2026-03-02T09:30", 500, "CE"),
     trip("a2", "2026-03-02T09:31", "2026-03-02T09:40", -300, "PE"),
@@ -134,18 +133,20 @@ def test_a_day_with_no_later_close_says_nothing_about_it(page_of):
     )
 
 
-# ---------- 3. the worst days say which day a trade counts on ----------
+# ---------- 3. the worst days say how many held positions they leave out ----------
 
 COUNTED_ON = "A trade counts here on the day you opened it."
+LEFT_OUT = "1 position held past the day is not counted here."
 
 
-def test_the_worst_days_page_says_a_trade_counts_on_the_day_it_was_opened(page_of):
+def test_the_worst_days_page_says_how_many_held_positions_it_leaves_out(page_of):
     client = page_of(OVERNIGHT)
     text = plain(main_of(client.get("/mirror/fact/worst-days").text))
-    assert COUNTED_ON in text
+    assert LEFT_OUT in text and COUNTED_ON not in text
     numbers = plain(main_of(client.get("/numbers").text))
-    # The two worst days differ on this record: the line is what tells them apart.
-    assert "02 Mar 2026" in text and "03 Mar 2026" in numbers
+    # Both read same-day trades, so both name 3 Mar, -100, the worst day.
+    assert "03 Mar 2026" in text and "03 Mar 2026" in numbers
+    assert mx.five_worst_days(OVERNIGHT).days[0] == mx.DayNet("2026-03-03", D(-100), 1)
 
 
 def test_the_chapter_card_says_it_too(page_of):
@@ -154,7 +155,7 @@ def test_the_chapter_card_says_it_too(page_of):
         r'<a class="story-card[^"]*" href="/mirror/fact/worst-days[^"]*">.*?</a>', html, re.DOTALL
     )
     assert card, "no worst-days card in chapter 1"
-    assert COUNTED_ON in plain(card.group(0))
+    assert LEFT_OUT in plain(card.group(0)) and COUNTED_ON not in plain(card.group(0))
 
 
 # ---------- 4. switches in one order ----------
@@ -203,8 +204,8 @@ def test_the_worst_days_text_table_on_the_page(page_of):
     )
     assert table, "no text table of the days"
     rows = [plain(r) for r in re.findall(r"<tr>(.*?)</tr>", table.group(0), re.DOTALL)][1:]
-    # Worst first by the day opened: 2 Mar -600 (running -600), 3 Mar -100 (running -700).
-    assert rows == ["02 Mar 2026 −₹600 −₹600", "03 Mar 2026 −₹100 −₹700"]
+    # Worst first, same-day trades: 3 Mar -100 (running -100), 2 Mar +200 (running +100).
+    assert rows == ["03 Mar 2026 −₹100 −₹100", "02 Mar 2026 +₹200 +₹100"]
 
 
 def test_a_worst_days_run_page_sentences_on_the_page(page_of):

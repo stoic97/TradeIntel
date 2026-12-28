@@ -72,6 +72,9 @@ class Trader(Base):
     day_in_email_on: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     day_in_email_wording: Mapped[str | None] = mapped_column(String(32))
     day_in_email_on_at: Mapped[datetime | None] = mapped_column(AwareDateTime)
+    # When he was told, once, that his figures now take off calculated charges; None for a
+    # trader not told, which is every trader whose figures did not change (charges/record.py).
+    charges_told_at: Mapped[datetime | None] = mapped_column(AwareDateTime)
 
 
 class ConsentEvent(Base, _InsertOnly):
@@ -213,8 +216,11 @@ class GoogleSignIn(Base):
 class RecoveryEmail(Base):
     """Password reset by email: the email an account with a password has given for its reset
     links. One per account. It counts only from ``confirmed_at``, set when he opens the link
-    sent to it, so a link never goes to an address he didn't prove is his. Used for the reset
-    link and nothing else. Not insert-only: Remove on /account deletes it, and so does /delete.
+    sent to it, so a link never goes to an address he didn't prove is his. A Continue with
+    Google sign-up, or a connect with no email here yet, puts Google's verified email here,
+    confirmed at once. Used for the reset
+    link, and for the "Your day is in" email only if he switches that on. Not insert-only:
+    Remove on /account deletes it, and so does /delete.
     """
 
     __tablename__ = "recovery_email"
@@ -224,6 +230,20 @@ class RecoveryEmail(Base):
     email: Mapped[str] = mapped_column(String(320))
     created_at: Mapped[datetime] = mapped_column(AwareDateTime)
     confirmed_at: Mapped[datetime | None] = mapped_column(AwareDateTime)
+
+
+class PasswordResetToken(Base):
+    """A reset link that has been mailed and not yet used: only the SHA-256 of its token, so a
+    copy of the database can't reset anyone's password. It lasts ``recovery.RESET_SECONDS`` from
+    ``created_at``. Using it deletes it, and so does a newer link, a change or removal of the
+    recovery email, and /delete. Not insert-only."""
+
+    __tablename__ = "password_reset_token"
+    __table_args__ = (UniqueConstraint("token_hash", name="uq_password_reset_token_hash"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    trader_id: Mapped[int] = mapped_column(ForeignKey("trader.id"))
+    token_hash: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(AwareDateTime)
 
 
 class DayInEmailSent(Base):
@@ -926,6 +946,22 @@ class MarketToken(Base):
     expires_at: Mapped[datetime] = mapped_column(AwareDateTime)
     connected_at: Mapped[datetime] = mapped_column(AwareDateTime)
     connected_by: Mapped[str] = mapped_column(String(100))
+
+
+class MarketRenewal(Base):
+    """What lets the server renew the day's Fyers token, one row: the refresh token Fyers gives
+    with a sign-in (it lasts about 15 days) and the account's PIN, typed by an admin on the admin
+    page. Both only as Fernet ciphertext under the file key, the cipher broker keys use. A new
+    sign-in replaces the refresh token and deletes the PIN; "Connect Fyers" again or a disconnect
+    deletes the row."""
+
+    __tablename__ = "market_renewal"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    refresh_ciphertext: Mapped[str] = mapped_column(Text)
+    refresh_expires_at: Mapped[datetime] = mapped_column(AwareDateTime)
+    pin_ciphertext: Mapped[str | None] = mapped_column(Text, nullable=True)
+    kept_at: Mapped[datetime] = mapped_column(AwareDateTime)
+    kept_by: Mapped[str] = mapped_column(String(100))
 
 
 class MarketSyncRun(Base, _InsertOnly):

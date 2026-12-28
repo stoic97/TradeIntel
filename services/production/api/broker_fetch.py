@@ -25,13 +25,24 @@ answers in a word what happened. A run that does not finish is kept by its kind
 (``broker_connection.note_sync_failed``), so the accounts list can say why.
 
 **A fetch never shrinks his record.** The record it writes is the earlier days plus the fetch,
-so it needs every file his record was read from. If one of them can't be opened, or is not in
-Dhan's tradebook shape (a file from another broker), the fetch stops before it calls Dhan: nothing
-is written, the since-point stays, the page opens as usual, and the log says why by its kind.
+so it needs every file his record was read from. Dhan's trade-level file, its Global
+Transactions file, or both joined are carried (``dhan_trades.joins``). If one of them can't be
+opened, or is in no Dhan shape (a file from another broker), the fetch stops before it calls
+Dhan: nothing is written, the since-point stays, the page opens as usual, and the log says why by
+its kind.
 
 ``sync`` is the run the step-3 Syncing page starts after a connect (``connect_sync``): the same
 run with no wait, which also says each part as it finishes (the key opened, his trades pulled,
-the fills paired into trades, the review built), so the page can tick its checklist.
+the fills paired into trades, the review built), and how many trades have come after each page
+of Dhan's history, so the page can tick its checklist.
+
+**How long Dhan may take.** A visit and Sync now wait on Dhan while he waits on the page, so they
+give the whole history ``VISIT_BUDGET_SECONDS``: enough for a top-up from the last day held. The
+Syncing page's run is a background job nobody waits on, and a first sync brings a year: it has
+``FIRST_SYNC_BUDGET_SECONDS``, minutes, never a visit's seconds (Dhan sends 20 fills a page at
+0.3 to 1.3 s a page, so a year of an active account takes tens of seconds). Running out of either
+is kept as its own kind (``out_of_time``), never as Dhan not answering; the history is never
+shortened to fit.
 
 Nothing here logs or shows the key. A failure is logged by its kind only, never its text.
 """
@@ -73,7 +84,12 @@ FIRST_LOOKBACK_DAYS = 365
 """With no record, the first fetch reaches back a year. Dhan's docs give no limit on the range;
 how far back it really answers is to be measured on a consenting live account."""
 VISIT_BUDGET_SECONDS = 10.0
-"""The most a visit waits on Dhan in all, across every page: home opens after the fetch."""
+"""The most a visit (or Sync now) waits on Dhan in all, across every page: home opens after the
+fetch. A top-up from the last day held is a page or two."""
+FIRST_SYNC_BUDGET_SECONDS = 8 * 60.0
+"""The most the Syncing page's background run waits on Dhan in all. Minutes, so a year of an
+active account comes whole; under ``broker_connection.FETCH_RUN_STALE`` (10 minutes), so the run's
+claim on his connection never goes stale while it is still pulling."""
 IST = ZoneInfo("Asia/Kolkata")
 FILE_NAME = "dhan-connection.csv"
 
@@ -81,6 +97,23 @@ Progress = Callable[[str], None]
 """Told each part of a run as it finishes: one of ``PARTS``, in that order."""
 OPENED, PULLED, PAIRED, BUILT = "opened", "pulled", "paired", "built"
 PARTS = (OPENED, PULLED, PAIRED, BUILT)
+_PULLING = "pulling:"
+
+
+def pulling(n: int) -> str:
+    """What ``Progress`` is told after each page of the history: ``n`` trades have come so far.
+    Not a part: the part ``PULLED`` is told once the last page is in."""
+    return f"{_PULLING}{n}"
+
+
+def so_far(said: str) -> int | None:
+    """How many trades ``said`` reports have come so far, when it is ``pulling``'s word."""
+    if not said.startswith(_PULLING):
+        return None
+    try:
+        return int(said[len(_PULLING) :])
+    except ValueError:
+        return None
 
 
 def _quiet(part: str) -> None:
@@ -139,7 +172,12 @@ def _earlier_texts(
 
 
 def _first_day(earlier: list[str]) -> date:
-    """With no fetch yet: the last day already in his record (fetched again whole), else a year."""
+    """With no fetch yet: the first day his files hold when one is a Global Transactions file
+    (its days come again with times), else the last day already in his record (fetched again
+    whole), else a year."""
+    held = dt.first_day_held(earlier)
+    if held is not None:
+        return held
     days = [
         line[:10]
         for text in earlier
@@ -215,15 +253,18 @@ def _fetcher(
     gap: timedelta = FETCH_GAP,
     told: dict | None = None,
     progress: Progress = _quiet,
+    budget: float = VISIT_BUDGET_SECONDS,
 ):
     def fetch(key: str, since: datetime | None) -> None:
         if since is not None and now - since < gap:
             raise _TooSoon
         progress(OPENED)
-        earlier = _earlier_texts(request, sess, trader)
+        earlier = _earlier_texts(request, sess, trader, carries=dt.joins)
         start = since.astimezone(IST).date() if since is not None else _first_day(earlier)
         client = dc.DhanClient(key, transport=getattr(request.app.state, "dhan_transport", None))
-        trades = client.trades(start, _today(), budget=VISIT_BUDGET_SECONDS)
+        trades = client.trades(
+            start, _today(), budget=budget, on_page=lambda n: progress(pulling(n))
+        )
         if told is not None:
             told["fetched"] = _what_came(trades)
         progress(PULLED)
@@ -273,6 +314,7 @@ def _run(
     gap: timedelta = FETCH_GAP,
     told: dict | None = None,
     progress: Progress = _quiet,
+    budget: float = VISIT_BUDGET_SECONDS,
 ) -> str:
     if not bc.kept(sess, trader, BROKER):
         return NONE
@@ -286,7 +328,9 @@ def _run(
             trader,
             BROKER,
             file_key,
-            _fetcher(request, sess, trader, now, gap=gap, told=told, progress=progress),
+            _fetcher(
+                request, sess, trader, now, gap=gap, told=told, progress=progress, budget=budget
+            ),
             now=now,
         )
     except _TooSoon:
@@ -306,6 +350,12 @@ def _run(
         _forget_key(sess, trader)
         sess.commit()
         return AGAIN
+    except dc.OutOfTime:
+        # Dhan was answering; the time this run had for his history ran out. Not "didn't answer".
+        sess.rollback()
+        logger.warning("trader %s: the Dhan fetch ran out of time before its last page", trader.id)
+        _failed(sess, trader, BROKER, "out_of_time", now)
+        return FAILED
     except Exception as failed:  # noqa: BLE001 - a fetch that fails never stops the page opening
         sess.rollback()
         logger.warning(
@@ -344,8 +394,17 @@ Came = tuple[int, str | None, str | None]
 def sync(
     request: Request, sess: Session, trader: m.Trader, progress: Progress
 ) -> tuple[str, Came | None]:
-    """The Syncing page's run (``connect_sync``): Fetch now's run, told part by part. Returns
+    """The Syncing page's run (``connect_sync``): Fetch now's run, told part by part, as a
+    background job with ``FIRST_SYNC_BUDGET_SECONDS`` for the history, not a visit's. Returns
     the run's word and what Dhan sent (None when the run never reached Dhan)."""
     told: dict = {}
-    outcome = _run(request, sess, trader, gap=timedelta(0), told=told, progress=progress)
+    outcome = _run(
+        request,
+        sess,
+        trader,
+        gap=timedelta(0),
+        told=told,
+        progress=progress,
+        budget=FIRST_SYNC_BUDGET_SECONDS,
+    )
     return outcome, told.get("fetched")
