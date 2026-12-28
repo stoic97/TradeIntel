@@ -424,15 +424,24 @@ def _cell(value) -> str:
 
 
 def text_table(
-    rows: Iterable[Sequence], headings: Sequence[str], *, caption: str | None = None, p: str = "ch"
+    rows: Iterable[Sequence],
+    headings: Sequence[str],
+    *,
+    caption: str | None = None,
+    p: str = "ch",
+    labelled_by: str | None = None,
 ) -> Markup:
     """A chart's figures as a plain table, for a screen reader and for anyone who reads numbers
-    rather than shapes. Text cells are labels; every number is a Figure."""
-    out = [f'<table class="table {p}-table">']
+    rather than shapes. Text cells are labels; every number is a Figure. ``labelled_by`` is the
+    id of a heading the page draws outside the table, in place of a caption: the table is named
+    by it, and each header says it heads a column."""
+    named = f' aria-labelledby="{escape(labelled_by)}"' if labelled_by else ""
+    th = '<th scope="col">' if labelled_by else "<th>"
+    out = [f'<table class="table {p}-table"{named}>']
     if caption:
         out.append(f"<caption>{escape(caption)}</caption>")
     out.append(
-        "<thead><tr>" + "".join(f"<th>{escape(h)}</th>" for h in headings) + "</tr></thead><tbody>"
+        "<thead><tr>" + "".join(f"{th}{escape(h)}</th>" for h in headings) + "</tr></thead><tbody>"
     )
     for row in rows:
         out.append("<tr>" + "".join(_cell(v) for v in row) + "</tr>")

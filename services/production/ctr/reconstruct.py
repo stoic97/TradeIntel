@@ -40,6 +40,13 @@ paid, a figure a trader may see -- read 4595.4999... for a value known exactly.
 convention, so its trip is skipped. ``short_options=True`` builds it as a ``ctr_v2`` leg
 instead (Annex H); no other trip changes, ids included.
 
+**A delivery share sold with nothing bought before it was held before the file.** Shares can't
+be sold short past their day, so a delivery sale the file's own buys don't cover sold shares
+bought before the file starts. Those units are counted as held before the file: never an open
+short, never a trade, and no price is guessed for the buy the file doesn't have. A later buy of
+the same share is a new holding. An intraday sale is untouched: sold first and bought back the
+same day, it is a real short.
+
 **Nothing is forced.** A position still open when the history ends is reported as an
 open position, not closed at an invented price (Research Spec s4.2). A trip the schema
 refuses -- a short option, whose R convention is undecided -- is recorded with its
@@ -58,10 +65,12 @@ expiry on or after the file's last day stays open: the file can't say it was not
 The invariant, asserted by :class:`ReconstructionResult` itself:
 
     2*sum(trip.quantity) - sum(held trip.quantity) + sum(open.quantity)
-        + sum(held unsettled.quantity) + 2*sum(skipped.quantity) == sum(fill.quantity)
+        + sum(held unsettled.quantity) + sum(held before.quantity)
+        + 2*sum(skipped.quantity) == sum(fill.quantity)
 
 Every unit that arrived is matched into a trip (consuming one unit on each side, or one
-for a trip the exchange closed), still open, held unsettled, or inside a refused trip. If
+for a trip the exchange closed), still open, held unsettled, sold from a holding from before
+the file, or inside a refused trip. If
 that breaks, a unit was invented or lost.
 """
 
@@ -88,7 +97,7 @@ from services.shared.schemas.ctr_v1 import (
 from services.shared.schemas.ctr_v2 import RiskUnitSource as RiskUnitSourceV2
 from services.shared.schemas.ctr_v2 import RoundTrip as RoundTripV2
 
-RECONSTRUCTION_VERSION = "3"
+RECONSTRUCTION_VERSION = "4"
 """What a stored import's reading is compared with, to say it is out of date (TICKET-844).
 
 Bump this in the same change, and only then, when the SAME file would now be read to
@@ -104,6 +113,8 @@ shape and did not move when pairing changed, so neither can do this.
 
 2: a row the trader confirmed as a duplicate leaves before pairing (TICKET-851).
 3: an option held past its expiry is settled there, or held unsettled, never open.
+4: a delivery share sold with nothing bought before it in the file is held before the file,
+   never an open short.
 """
 
 BEFORE_CONFIRMED_ROWS_LEFT = (None, "1")
@@ -117,6 +128,8 @@ IST = ZoneInfo("Asia/Kolkata")
 SETTLED_AT = time(15, 30)
 """When an option held to expiry leaves: its expiry day's close, in IST."""
 HELD_UNSETTLED = "held to expiry, settlement not known yet"
+HELD_BEFORE_FILE = "sold from shares held before the file starts"
+DELIVERY = "DELIVERY"
 
 Closes = Mapping[tuple[str, date], Decimal]
 """The underlying's official close, by (symbol as the fill names it, day). Plain values."""
@@ -159,6 +172,19 @@ class HeldToExpiry:
 
 
 @dataclass(frozen=True)
+class HeldBeforeFile:
+    """Shares the file sells with no buy before them: bought before it starts. Never a short,
+    never a trade, and never given a price for the buy the file doesn't have."""
+
+    contract_key: str
+    symbol: str
+    quantity: int
+    sold_at: datetime
+    fill_ids: list[str]
+    reason: str = HELD_BEFORE_FILE
+
+
+@dataclass(frozen=True)
 class SkippedTrip:
     """A matched trip the schema refused, with the reason and the quantity involved."""
 
@@ -179,6 +205,7 @@ class ReconstructionResult:
     skipped: list[SkippedTrip] = field(default_factory=list)
     fees_available: bool = False
     held_unsettled: list[HeldToExpiry] = field(default_factory=list)
+    held_before_file: list[HeldBeforeFile] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         matched = sum(t.quantity * (1 if t.held_to_expiry else 2) for t in self.round_trips)
@@ -186,11 +213,13 @@ class ReconstructionResult:
         still_open = sum(o.quantity for o in self.open_positions) + sum(
             h.quantity for h in self.held_unsettled
         )
-        accounted = matched + refused + still_open
+        from_before = sum(h.quantity for h in self.held_before_file)
+        accounted = matched + refused + still_open + from_before
         if accounted != self.quantity_in:
             raise AssertionError(
                 f"{self.quantity_in} units in but {accounted} accounted for "
-                f"(matched {matched}, refused {refused}, open {still_open}) -- "
+                f"(matched {matched}, refused {refused}, open {still_open}, "
+                f"held before the file {from_before}) -- "
                 "a unit was invented or lost"
             )
 
@@ -330,6 +359,11 @@ def _next_lot(lots: list[_Lot], closing: Fill) -> int:
     return 0
 
 
+def _sold_from_before(f: Fill) -> bool:
+    """A delivery sale of shares: what the file's own buys don't cover was held before it."""
+    return f.segment is Segment.EQ and f.side is Side.SELL and f.product == DELIVERY
+
+
 def _flat_intraday_days(fills: list[Fill]) -> list[list[Fill]]:
     """Each day's INTRADAY fills, for the days on which they net to nothing."""
     days: dict[object, list[Fill]] = defaultdict(list)
@@ -351,6 +385,7 @@ class _Out:
     skipped: list[SkippedTrip]
     opens: list[OpenPosition]
     held: list[HeldToExpiry]
+    before: list[HeldBeforeFile]
     trip_type: type[RoundTrip]
     last_day: date
     closes: Closes
@@ -396,6 +431,7 @@ def _walk(fills: list[Fill], out: _Out) -> None:
     sample = fills[0]
     lots: list[_Lot] = []
     position: Direction | None = None
+    before: list[tuple[int, Fill]] = []
 
     def emit(direction: Direction, entry: _Leg, exit_: _Leg, held: bool = False) -> None:
         try:
@@ -423,6 +459,10 @@ def _walk(fills: list[Fill], out: _Out) -> None:
         fill_total = f.trade_value if f.trade_value is not None else f.price * f.quantity
         share = _Apportion(fill_total, f.quantity)
 
+        if _sold_from_before(f) and (not lots or position is Direction.SHORT):
+            before.append((remaining, f))  # no bought share in the file for it to sell
+            continue
+
         if not lots:
             position = incoming
 
@@ -447,7 +487,9 @@ def _walk(fills: list[Fill], out: _Out) -> None:
             assert position is not None
             emit(position, entry, exit_)
 
-        if remaining:
+        if remaining and _sold_from_before(f):
+            before.append((remaining, f))
+        elif remaining:
             # The closing fill was larger than the position: it flips. The new lot
             # carries whatever value the fill has not yet given away.
             position = incoming
@@ -459,6 +501,17 @@ def _walk(fills: list[Fill], out: _Out) -> None:
                     f.fill_id,
                 )
             )
+
+    if before:
+        out.before.append(
+            HeldBeforeFile(
+                contract_key=sample.contract_key,
+                symbol=sample.symbol,
+                quantity=sum(q for q, _ in before),
+                sold_at=before[0][1].ts,
+                fill_ids=list(dict.fromkeys(f.fill_id for _, f in before)),
+            )
+        )
 
     if not lots:
         return
@@ -537,11 +590,13 @@ def reconstruct(
     skipped: list[SkippedTrip] = []
     opens: list[OpenPosition] = []
     held: list[HeldToExpiry] = []
+    before: list[HeldBeforeFile] = []
     out = _Out(
         trips=trips,
         skipped=skipped,
         opens=opens,
         held=held,
+        before=before,
         trip_type=RoundTripV2 if short_options else RoundTrip,
         last_day=last_day(ordered) or date.min,
         closes=closes or {},
@@ -553,6 +608,7 @@ def reconstruct(
     opens.sort(key=lambda o: (o.opened_at, o.contract_key))
     skipped.sort(key=lambda s: (s.contract_key, s.quantity))
     held.sort(key=lambda h: (h.opened_at, h.contract_key))
+    before.sort(key=lambda h: (h.sold_at, h.contract_key))
 
     return ReconstructionResult(
         quantity_in=sum(f.quantity for f in ordered),
@@ -561,4 +617,5 @@ def reconstruct(
         skipped=skipped,
         fees_available=fees_available,
         held_unsettled=held,
+        held_before_file=before,
     )

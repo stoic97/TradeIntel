@@ -29,8 +29,15 @@ from services.production.api import connect_guides, upstox_fetch
 from services.production.api.routes_identity import current_session
 from services.production.db import models as m
 
-_SALT = {"zerodha": "kite-sign-in", "upstox": "upstox-sign-in", "fyers": "fyers-sign-in"}
-"""Each broker's own state, so a state made for one broker's sign-in finishes no other's."""
+_SALT = {
+    "zerodha": "kite-sign-in",
+    "upstox": "upstox-sign-in",
+    "fyers": "fyers-sign-in",
+    "dhan": "dhan-sign-in",
+}
+"""Each broker's own state, so a state made for one broker's sign-in finishes no other's. Dhan's
+consent sign-in carries no state through Dhan, so its route keeps this one in a signed cookie
+(``routes_connect_dhan``)."""
 
 
 def state(request: Request, key: str) -> str:

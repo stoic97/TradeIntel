@@ -114,12 +114,14 @@ def test_a_connected_trader_sees_the_chip_on_every_signed_in_page(client, engine
     assert '<section class="account-chip"' not in home
     line = re.search(r'<p class="hs-chipline">.*?</p>', home, flags=re.S).group(0)
     assert "img/brokers/dhan.png" in line and _fetched_words(row.last_fetched_at) in _text(line)
+    # The Account page draws no chip: the broker shows once there, in Your brokers.
+    assert '<section class="account-chip"' not in him.get("/account").text
     # TICKET-1387: the Journal tab draws the same one line as Home, and no chip.
     tab = him.get("/journals").text
     assert '<section class="account-chip"' not in tab
     line = re.search(r'<p class="hs-chipline jx-chipline">.*?</p>', tab, flags=re.S).group(0)
     assert "img/brokers/dhan.png" in line and _fetched_words(row.last_fetched_at) in _text(line)
-    for path in ("/journals/catch-up", "/account", "/upload"):
+    for path in ("/journals/catch-up", "/upload"):
         page = him.get(path)
         assert page.status_code == 200, path
         chip = _chip(page.text)

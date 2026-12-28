@@ -60,27 +60,29 @@ def _geometry(fall: mx.PeakFall) -> dict | None:
     }
 
 
-def printed(fall: mx.PeakFall) -> Decimal:
-    """The fall as Home's "Biggest drop" card prints the same drop: its peak and its bottom each cut
-    as every rupee figure is, the fall their difference (``formatting.printed_parts``). Cut alone,
-    a fall with paise can print a rupee away from Home's, and one fall has one amount."""
-    peak = fall.points[fall.first - 1][1] if fall.first >= 1 else Decimal(0)
-    return -formatting.printed_parts([-fall.amount], start=peak)[0]
+def printed(fall: mx.PeakFall, trips: list[mx.Trip], nets: dict[str, Decimal]) -> Decimal:
+    """The fall as every page prints it: the trades closed in it, each at its one figure, added up
+    (``scope_map.printed_sum``), so it is the total of the list it opens. ``trips`` is the record
+    the fall was read from and ``nets`` its trade figures (``scope_map.trade_nets``). Cutting the
+    exact peak and bottom once instead lands a few rupees off the list."""
+    return -S.printed_sum(mx.subset(trips, list(fall.trip_ids)), nets)
 
 
-def view(trips: list[mx.Trip]) -> dict:
-    """What the money page draws for the fall: the figure, its words, the chart and the table."""
+def view(trips: list[mx.Trip], nets: dict[str, Decimal]) -> dict:
+    """What the money page draws for the fall: the figure, its words, the chart and the table.
+    ``nets`` is the record's trade figures, as ``printed`` reads them."""
     fall = mx.fall_from_peak(trips)
     if not fall.trip_ids:
         return {"none": True, "chart": _geometry(fall)}
     href = S.see_all_href("risk", fall=FILTER)
+    amount = printed(fall, trips, nets)
     to_day = fall.to_day or ""  # a fall always has its bottom's day
     from_said = formatting.day(fall.from_day) if fall.from_day else "the start of your file"
     back_said = formatting.day(fall.back_day) if fall.back_day else "Not yet"
     return {
         "none": False,
         "fall": fall,
-        "amount": printed(fall),
+        "amount": amount,
         "from_day": fall.from_day,
         "to_day": fall.to_day,
         "back_day": fall.back_day,
@@ -91,7 +93,7 @@ def view(trips: list[mx.Trip]) -> dict:
                 (
                     Markup('<a class="link" href="{}">{}</a>').format(href, from_said),
                     formatting.day(to_day),
-                    Figure(-printed(fall), "rupees"),  # a fall, printed as Home prints it
+                    Figure(-amount, "rupees"),  # a fall, printed as a loss
                     Figure(fall.days_below, "trading days"),
                     back_said,
                 )
@@ -102,7 +104,7 @@ def view(trips: list[mx.Trip]) -> dict:
     }
 
 
-def list_head(fall: mx.PeakFall) -> dict:
+def list_head(fall: mx.PeakFall, trips: list[mx.Trip], nets: dict[str, Decimal]) -> dict:
     """What the list of the fall's trades is headed with: its name, the tab's title with the fall's
     dates, and the money page's own line for the fall (the amount, from, to)."""
     from_said = formatting.day(fall.from_day) if fall.from_day else "the start of your file"
@@ -110,7 +112,7 @@ def list_head(fall: mx.PeakFall) -> dict:
         "heading": LIST_HEADING,
         "crumb": LIST_CRUMB,
         "title": f"{LIST_HEADING}, from {from_said} to {formatting.day(fall.to_day or '')}",
-        "amount": printed(fall),
+        "amount": printed(fall, trips, nets),
         "from_day": fall.from_day,
         "to_day": fall.to_day,
     }

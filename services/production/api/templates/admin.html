@@ -76,6 +76,9 @@
   {%- endif %}
   <dl class="admin__quiet body-small">
     <dt>Fyers</dt><dd>{% if market.configured %}{{ market.login }}{% else %}not set up on this server{% endif %}</dd>
+    {%- if market.configured %}
+    <dt>Refresh token</dt><dd>{{ market.renewal }}</dd>
+    {%- endif %}
     <dt>Last run</dt><dd>{{ market.run }}</dd>
     <dt>Stock days</dt><dd>Stock days waiting: {{ market.waiting|count }}</dd>
   </dl>
@@ -100,8 +103,20 @@
     <textarea id="fyers-address" name="address" rows="2"></textarea>
     <button class="btn btn--secondary" type="submit">Use this login</button>
   </form>
+  {%- if market.ask_pin %}
+  <form method="post" action="/admin/fyers/pin">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label class="body-small" for="fyers-pin">The Fyers account's PIN, so the server can renew the day's login each morning</label>
+    <input id="fyers-pin" name="pin" type="password" inputmode="numeric" autocomplete="off" pattern="[0-9]{4,6}" maxlength="6">
+    <button class="btn btn--secondary" type="submit">Keep the PIN</button>
+  </form>
   {%- endif %}
-  <p class="body-small admin__note">The day's login ends at 06:00 the next morning, and the code in the address works for a few minutes only, once. The login can place orders, so the server keeps it encrypted and nothing on this page or in any log shows it. A run every ten minutes adds each finished session (never today's) and fetches the stock days traders' trades need. Counts and dates only: this card never shows a price.</p>
+  <form method="post" action="/admin/fyers/disconnect">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button class="btn btn--secondary" type="submit">Disconnect Fyers</button>
+  </form>
+  {%- endif %}
+  <p class="body-small admin__note">The day's login ends at 06:00 the next morning, and the code in the address works for a few minutes only, once. The login can place orders, so the server keeps it encrypted and nothing on this page or in any log shows it. Each login also brings a refresh token that lasts about 15 days: with it and the account's PIN, the server renews the day's login itself before each morning's run. Both are kept encrypted the same way and never shown again. Pressing Connect Fyers or Disconnect Fyers deletes them at once, and a new login asks for the PIN again. A run every ten minutes adds each finished session (never today's) and fetches the stock days traders' trades need. Counts and dates only: this card never shows a price.</p>
 
   <h2 class="heading admin__head">Traders</h2>
   <p class="body-small">{% if all_columns %}<a class="link" href="/admin">Show the seven main columns</a>{% else %}<a class="link" href="/admin?columns=all">Show every column</a>{% endif %}</p>

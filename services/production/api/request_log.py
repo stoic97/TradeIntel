@@ -18,8 +18,9 @@ import time
 
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from services.production.accounts import auth
+from services.production.accounts import auth, google_sign_in, recovery
 
+ACCESS = "uvicorn.access"
 LEVEL_VARIABLE = "SCOPE_LOG_LEVEL"
 ROOT = "services.production"
 REQUESTS = f"{ROOT}.request"
@@ -38,7 +39,8 @@ def configure_logging() -> None:
     """Every module under ``services.production`` writes through one handler and one format.
 
     Only that namespace is configured, and its records still reach the root logger, so uvicorn's
-    own loggers and a test's capture are left as they were.
+    own loggers and a test's capture are left as they were. uvicorn's access logger gets one
+    filter, added once, that drops the query string of a path that can carry a token.
     """
     logging.config.dictConfig(
         {
@@ -55,6 +57,32 @@ def configure_logging() -> None:
             "loggers": {ROOT: {"handlers": ["stderr"], "level": level_from_env()}},
         }
     )
+    access = logging.getLogger(ACCESS)
+    if not any(isinstance(each, DropSecretQueries) for each in access.filters):
+        access.addFilter(DropSecretQueries())
+
+
+SECRET_QUERY_PATHS = recovery.SECRET_QUERY_PATHS | {google_sign_in.CALLBACK_PATH}
+"""The reset and confirm links' paths, and Google's way back, whose code and state are in its
+query string."""
+
+
+class DropSecretQueries(logging.Filter):
+    """uvicorn's access line without the query string of a path that can carry a token
+    (``SECRET_QUERY_PATHS``); every other line as uvicorn wrote it.
+
+    uvicorn logs ``'%s - "%s %s HTTP/%s" %d'`` with the path and its query as the third
+    argument. The filter sits on uvicorn's own logger, so it holds whatever handler uvicorn's
+    log config gives it.
+    """
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        args = record.args
+        if isinstance(args, tuple) and len(args) == 5 and isinstance(args[2], str):
+            path, mark, _query = args[2].partition("?")
+            if mark and path in SECRET_QUERY_PATHS:
+                record.args = (args[0], args[1], path, args[3], args[4])
+        return True
 
 
 def trader_of(scope: Scope, secret_key: str) -> str:
