@@ -15,9 +15,10 @@ import html
 import importlib
 import json
 import re
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime
 from zoneinfo import ZoneInfo
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
@@ -66,19 +67,32 @@ def test_a_known_holiday_ahead_is_skipped():
 
 
 def test_past_the_last_announced_day_no_day_is_assumed():
-    for exchange in ("NSE", "BSE", "MCX"):
+    # NSE and BSE have published 2027 (TICKET-1372); MCX has not, so its days still end with 2026.
+    ends = {
+        "NSE": (date(2027, 12, 31), date(2028, 1, 3)),
+        "BSE": (date(2027, 12, 31), date(2028, 1, 3)),
+        "MCX": (date(2026, 12, 31), date(2027, 1, 4)),
+    }
+    for exchange, (last, monday_after) in ends.items():
         cal = calendars()[exchange]
-        assert cal.through == date(2026, 12, 31), exchange
+        assert cal.through == last, exchange
         assert cal.sources, f"{exchange}: no circular named for its days ahead"
-        assert cal.is_open(date(2026, 12, 31)) is True, exchange
-        assert cal.is_open(date(2026, 12, 31) + timedelta(days=4)) is None, exchange  # a Monday
+        assert cal.is_open(last) is True, exchange
+        assert cal.is_open(monday_after) is None, exchange
     # Ten days from Wed 23 Dec: only 24, 28, 29, 30 and 31 Dec can be dated.
-    assert days_from(date(2026, 12, 23), 10, calendars()["NSE"].is_open) == [
+    assert days_from(date(2026, 12, 23), 10, calendars()["MCX"].is_open) == [
         date(2026, 12, 24),
         date(2026, 12, 28),
         date(2026, 12, 29),
         date(2026, 12, 30),
         date(2026, 12, 31),
+    ]
+    # The same from Mon 27 Dec 2027 on NSE: only 28 to 31 Dec.
+    assert days_from(date(2027, 12, 27), 10, calendars()["NSE"].is_open) == [
+        date(2027, 12, 28),
+        date(2027, 12, 29),
+        date(2027, 12, 30),
+        date(2027, 12, 31),
     ]
 
 
@@ -163,6 +177,27 @@ def test_the_demo_trader_is_counted_on_mcx_days_and_christmas_is_skipped(engine,
     for d in ("2026-12-23", "2026-12-24", "2026-12-28", "2026-12-31"):
         assert formatting.day(d) in page, d
     assert formatting.day("2026-12-25") not in page
+
+
+@pytest.mark.parametrize(
+    ("today", "first"),
+    [
+        (date(2027, 1, 25), "2027-01-27"),  # the day before the holiday: it is not counted
+        (date(2027, 1, 26), "2027-01-27"),  # on the holiday
+        (date(2027, 1, 27), "2027-01-28"),  # on a normal Wednesday: from the next day
+    ],
+)
+def test_an_nse_trader_is_never_counted_on_a_2027_holiday(engine, monkeypatch, today, first):
+    """TICKET-1372, gate 2: Tue 26 Jan 2027 is Republic Day; Wed 27 and Thu 28 Jan NSE is open."""
+    monkeypatch.setattr(closures, "main_exchange", lambda _trades: ("NSE", frozenset({"day"})))
+    client = signed_in(engine)
+    start_on(client, engine, monkeypatch, today)
+    with make_session(engine) as sess:
+        assert sess.scalars(select(m.Challenge.start_day)).one() == first
+    page = html.unescape(main_of(client.get("/challenge").text))
+    assert formatting.day(first) in page
+    assert formatting.day("2027-01-26") not in page
+    assert "Calendar not updated yet" not in page
 
 
 def test_past_the_last_announced_day_the_page_says_the_calendar_is_not_updated(engine, monkeypatch):
