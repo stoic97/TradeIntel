@@ -28,8 +28,8 @@ import pytest
 
 from tests.helpers import timeless_record as TR
 from tests.helpers.form_token import token_for
+from tests.helpers.read_again import words
 from tests.helpers.upload import upload_client
-from tests.unit.api.test_scope_first_page_story import words
 
 LINE = re.compile(r'<a class="hs-spot[^"]*" href="([^"]+)">(.*?)</a>', re.S)
 
