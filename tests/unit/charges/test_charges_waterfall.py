@@ -172,18 +172,22 @@ def test_the_steps_add_up_exactly_in_decimals(client, engine):
 
         trips, _ = loader.load_for(sess, trader, imp)
         got = wf.build(wf.load(sess, trader, imp), trips)
-    assert got.before == D(1000)  # two priced trades, 500 each
+    # Every closed trade, 500 each: two priced, one before the rate table with no charge.
+    assert got.before == D(1500)
     assert {s.key: s.amount for s in got.steps} == {k: 2 * v for k, v in ONE.items()}
     # Exact in Decimals: a page rounds each figure to the rupee, so a shown sum can be 1 off.
     assert got.before - sum((s.amount for s in got.steps), D(0)) == got.after
-    assert got.after == D(1000) - 2 * CHARGED
+    assert got.after == D(1500) - 2 * CHARGED
     assert got.left_out == 1 and len(got.included) == 2
 
 
-def test_a_trade_before_the_rate_table_is_left_out_and_counted(client, engine):
+def test_a_trade_before_the_rate_table_has_no_charge_and_is_counted(client, engine):
     store(engine, dhan("2024-09-30", "2024-10-01"), pl.ChargesInput())
     html = page(client)
-    assert "1 trade is not in this: its result is before charges." in re.sub(r"<[^>]+>", "", html)
+    assert (
+        "1 trade has no calculated charge: Before and After charges count it with no charge "
+        "taken off."
+    ) in re.sub(r"<[^>]+>", "", html)
 
 
 def test_an_old_import_with_the_tradebook_s_charges_is_one_tradebook_step(client, engine):
