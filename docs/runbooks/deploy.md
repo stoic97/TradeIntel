@@ -217,8 +217,28 @@ tag.
 each night and testers start the day on yesterday's merges. Anything a tester left on staging
 (an upload, a setting, an account the seed file does not list) is gone by morning. The run is
 the same nine steps as a refresh by hand; its output is in `journalctl -u
-scope-staging-refresh`, and a failed night shows in `systemctl --failed`. A night the droplet
-was down is skipped, never caught up during the day.
+scope-staging-refresh`. A night the droplet was down is skipped, never caught up during the day.
+
+**The morning check.** A failed night (no backup, sqlite, `uv sync`, or the 30-minute kill,
+which skips the script's own error line) leaves `scope-staging` stopped, and nothing sends word
+of it off the box. So each morning, before anyone tests, the first person on staging pastes
+this as root on the droplet (it is also the first thing in the release train's step b):
+
+    ( hostname
+      stop() { echo "STOP: $1"; exit 1; }
+      systemctl status scope-staging-refresh --no-pager
+      journalctl -u scope-staging-refresh -n 20 --no-pager || stop "cannot read the nightly refresh's journal; run this as root on the droplet"
+      if systemctl is-failed --quiet scope-staging-refresh; then stop "last night's refresh failed (its journal is above): refresh staging by hand before anyone tests"; fi
+      echo "DONE last night's refresh did not fail"
+    )
+
+Expected: the journal ends `Staging is refreshed and running <sha> (origin/main).`, or, while a
+train is pinned, `Staging is pinned (/etc/scope/staging-pin exists): the nightly refresh changed
+nothing.`, then `DONE last night's refresh did not fail`. On `STOP: last night's refresh
+failed`, the journal names the step: fix that, then refresh by hand (below) with no argument,
+or, while a train is being tested, at the train's sha as in step a, and pin again. Staging is
+already down, so nobody is mid-UAT on it. Then `systemctl reset-failed scope-staging-refresh`,
+so tomorrow's check reads tomorrow's night.
 
 **The pin.** While `/etc/scope/staging-pin` exists, the nightly run changes nothing and prints
 one line saying staging is pinned. The founder creates the file in the release train's step a,
@@ -388,6 +408,18 @@ in the middle of UAT. A refresh by hand ignores the pin, so pin after it, never 
 Expected: the hostname, then `DONE staging pinned`. The pin stays until step c.
 
 ### b. UAT on staging
+
+Each morning of UAT, before testing, the tester pastes the morning check (Staging section) as
+root on the droplet. While the train is pinned the journal's last line says staging is pinned;
+on `STOP: last night's refresh failed`, follow the Staging section before anyone tests.
+
+    ( hostname
+      stop() { echo "STOP: $1"; exit 1; }
+      systemctl status scope-staging-refresh --no-pager
+      journalctl -u scope-staging-refresh -n 20 --no-pager || stop "cannot read the nightly refresh's journal; run this as root on the droplet"
+      if systemctl is-failed --quiet scope-staging-refresh; then stop "last night's refresh failed (its journal is above): refresh staging by hand before anyone tests"; fi
+      echo "DONE last night's refresh did not fail"
+    )
 
 The tester works through every ticket on the train against its gate, then the fixed pass
 in `docs/runbooks/uat-smoke.md` on a phone and a laptop. Results go in the loop tracker

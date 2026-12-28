@@ -515,6 +515,81 @@ def test_the_pin_commands_live_only_in_steps_a_and_c_and_the_staging_section_poi
     assert "step a" in staging and "step c" in staging
 
 
+def _morning_checks():
+    """The morning-check block, as the Staging section and step b each give it."""
+    step_b = _train_step("### b. UAT on staging", "### c. Tag the sha")
+    found = []
+    for section in (_staging_section(), step_b):
+        found.append(
+            [
+                b
+                for b in _indented_blocks(section)
+                if "systemctl is-failed" in b and "journalctl" in b
+            ]
+        )
+    return found
+
+
+def test_the_morning_check_is_in_the_staging_section_and_step_b_the_same_block(tmp_path):
+    """TICKET-1442, rikk's review of #614, point 2: a failed night is looked for each morning."""
+    staging, step_b = _morning_checks()
+    assert len(staging) == 1 and len(step_b) == 1, (staging, step_b)
+    assert staging[0] == step_b[0]  # one block, two places: they cannot drift apart
+    block = staging[0]
+    assert block.lstrip().startswith("( hostname")
+    assert 'stop() { echo "STOP: $1"; exit 1; }' in block
+    # the two commands the review names, as it names them
+    assert "systemctl status scope-staging-refresh --no-pager" in block
+    assert "journalctl -u scope-staging-refresh -n 20 --no-pager" in block
+    _parses(block, tmp_path, "morning.sh")
+    text = _staging_section()
+    assert "refresh by hand" in text[text.index("**The morning check.**") :]
+    assert "systemctl --failed" not in text  # no longer the only word on a failed night
+
+
+def _run_morning_check(tmp_path, *, failed):
+    """The block in bash, systemctl and journalctl stubbed; is-failed answers as the unit would."""
+    bash = shutil.which("bash")
+    if bash is None:
+        pytest.skip("no bash here")
+    stubs = tmp_path / "bin"
+    stubs.mkdir()
+    is_failed = "0" if failed else "1"
+    (stubs / "systemctl").write_text(
+        f'#!/bin/sh\n[ "$1" = is-failed ] && exit {is_failed}\n'
+        'echo "systemctl $*"\n[ "$1" = status ] && exit 3\nexit 0\n',  # status of an inactive unit is 3
+        encoding="utf-8",
+    )
+    (stubs / "journalctl").write_text(
+        '#!/bin/sh\necho "journal: last 20 lines"\n', encoding="utf-8"
+    )
+    for stub in stubs.iterdir():
+        stub.chmod(0o755)
+    env = dict(os.environ)
+    env["PATH"] = str(stubs) + os.pathsep + env["PATH"]
+    f = tmp_path / "morning.sh"
+    f.write_text(_morning_checks()[0][0] + "\n", encoding="utf-8")
+    return subprocess.run([bash, f.as_posix()], env=env, capture_output=True, text=True, timeout=60)
+
+
+def test_a_failed_night_stops_the_morning_check_with_what_to_do(tmp_path):
+    """Review point 2: the sentence 'a failed night is seen next morning', walked."""
+    run = _run_morning_check(tmp_path, failed=True)
+    assert run.returncode == 1
+    assert "STOP: last night's refresh failed" in run.stdout
+    assert "refresh staging by hand" in run.stdout
+    assert "DONE" not in run.stdout
+    assert "journal: last 20 lines" in run.stdout  # the journal is shown before the verdict
+
+
+def test_a_good_or_pinned_night_passes_the_morning_check(tmp_path):
+    """An inactive oneshot's status exits 3; the check must not read that as a failure."""
+    run = _run_morning_check(tmp_path, failed=False)
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert "DONE last night's refresh did not fail" in run.stdout
+    assert "STOP" not in run.stdout
+
+
 def test_the_runbook_install_block_parses_and_enables_the_timer(tmp_path):
     """TICKET-1442 gate 4: the founder's one-off block, read as bash."""
     staging = _staging_section()
