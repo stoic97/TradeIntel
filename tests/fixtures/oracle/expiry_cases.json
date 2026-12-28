@@ -1,0 +1,33 @@
+{
+ "about": "Options the exchange closes at expiry, worked by hand from definitions_v1.md section 1 (Expiry day, signed on TICKET-1371, comment 19424). 'settlement' is the per-unit price the file gives; 'close' is the underlying's close that day, from which the product works its own per-unit figure (a call max(0, close - strike), a put max(0, strike - close)); the two are worked here so they agree. Nothing here comes from running the product.",
+ "cases": {
+  "a_settlement_price_is_in_the_file": {
+   "arithmetic": [
+    "CE 23000 bought 65 units for 650.00 on 2 Mar, expiry 3 Mar, settlement 100 a unit (close 23100): 100 x 65 = 6500.00 back; gross 6500.00 - 650.00 = 5850.00",
+    "PE 23000 sold 65 units for 1300.00 on 2 Mar, expiry 3 Mar, settlement 0 a unit (close 23100 is above the strike): 0 paid back; gross 1300.00 - 0.00 = 1300.00",
+    "together 5850.00 + 1300.00 = 7150.00; both closed on 2026-03-03; none left out"
+   ],
+   "options": [
+    {"kind": "CE", "strike": 23000, "side": "BUY", "qty": 65, "value": "650.00", "entered": "2026-03-02T10:00:00+05:30", "expiry": "2026-03-03", "settlement": "100"},
+    {"kind": "PE", "strike": 23000, "side": "SELL", "qty": 65, "value": "1300.00", "entered": "2026-03-02T10:05:00+05:30", "expiry": "2026-03-03", "settlement": "0"}
+   ],
+   "closes": {"2026-03-03": "23100"},
+   "by_hand": {"gross": "7150.00", "closed": 2, "left_out": 0, "closed_on": ["2026-03-03", "2026-03-03"]}
+  },
+  "no_settlement_price_is_left_out_and_counted": {
+   "arithmetic": [
+    "CE 23000 bought 65 units for 650.00, expiry 3 Mar, settlement 100 a unit (close 23100): gross 6500.00 - 650.00 = 5850.00; closed on 2026-03-03",
+    "PE 23000 bought 65 units for 520.00, expiry 4 Mar, the file gives no settlement price: left out of every figure",
+    "CE 23500 sold 130 units for 910.00, expiry 4 Mar, the file gives no settlement price: left out of every figure",
+    "gross is 5850.00 over the one closed option; the page says 2 were left out"
+   ],
+   "options": [
+    {"kind": "CE", "strike": 23000, "side": "BUY", "qty": 65, "value": "650.00", "entered": "2026-03-02T10:00:00+05:30", "expiry": "2026-03-03", "settlement": "100"},
+    {"kind": "PE", "strike": 23000, "side": "BUY", "qty": 65, "value": "520.00", "entered": "2026-03-02T10:10:00+05:30", "expiry": "2026-03-04", "settlement": null},
+    {"kind": "CE", "strike": 23500, "side": "SELL", "qty": 130, "value": "910.00", "entered": "2026-03-02T10:15:00+05:30", "expiry": "2026-03-04", "settlement": null}
+   ],
+   "closes": {"2026-03-03": "23100"},
+   "by_hand": {"gross": "5850.00", "closed": 1, "left_out": 2, "closed_on": ["2026-03-03"]}
+  }
+ }
+}
