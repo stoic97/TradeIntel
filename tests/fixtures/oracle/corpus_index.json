@@ -118,9 +118,17 @@
    {
     "file": "tests/unit/intake/test_joined_dhan_record.py"
    }
+  ],
+  "expiry day": [
+   {
+    "file": "tests/fixtures/oracle/expiry_cases.json",
+    "case": "a_settlement_price_is_in_the_file"
+   },
+   {
+    "file": "tests/fixtures/oracle/expiry_cases.json",
+    "case": "no_settlement_price_is_left_out_and_counted"
+   }
   ]
  },
- "missing": {
-  "expiry day": "an option closed by the exchange at expiry is priced from the underlying's close; definitions_v1.md does not define it, so an oracle has nothing to be written from. Needs a definition (a ruling), then a hand case. Existing production tests: tests/unit/api/test_held_to_expiry.py"
- }
+ "missing": {}
 }
