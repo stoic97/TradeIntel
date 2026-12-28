@@ -36,6 +36,8 @@ SAID = {
     # TICKET-1387: the Journal tab, typed from its D9 list and 1388's: no answers yet, so the
     # tracker says what unlocks it; every day looked back at; one day under Your days. A quote
     # mark or apostrophe inside a sentence the tracker writes reads as its HTML entity here.
+    # 1452 (comment 19318): while the tracker is locked, "How your trades ended" is not drawn,
+    # since the hero above already says what it waits for.
     "journals.html": (
         "Your Journal Your file shows what you did. Your look-backs show why, and Scope keeps count. "
         "Your tracker How many of your trades end at your stop or target? 0 of 10 "
@@ -44,9 +46,6 @@ SAID = {
         "Your file can&#39;t tell these; only your answers can. Answer &#34;How did it end?&#34; on "
         "10 more trades and Scope fills them in. Then, week by week, you see them move. 0 of 10 "
         "You've looked back at every day. Your next upload brings new ones, 3 taps each. "
-        "How your trades ended All you've said › All your answers so far. Only your look-backs can "
-        "show these. Answer &#34;How did it end?&#34; on 10 more trades to see how many ended at "
-        "your stop or target, against the ones you closed by hand, and how many of each made money. "
         "Your days Every day › Tue 8 −₹1,200 ✓ ✓ looked back · outlined: next to look back at"
     ),
     "journals.html#none": (

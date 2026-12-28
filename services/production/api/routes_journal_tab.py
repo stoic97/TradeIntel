@@ -8,8 +8,11 @@ and never repeats Home or Scope:
    right here.
    A tap posts to the day page's own routes (/field, /day-answer, /wtp), which land on that day
    with its next question; it is a plain form, so it works with JavaScript off.
-2. "How your trades ended" (the tracker's split and what he called his trades) beside "Your
-   days" (his last five day Journals, and the days worth a look).
+2. "Your week" (the latest closed week in his file beside his usual week, ``week_card.build``,
+   opening /week) beside "Your days" (his last five day Journals).
+3. "Days worth a look" as its own card; beside it, once the tracker shows, "How your trades
+   ended" (the tracker's split and what he called his trades). While it is locked the hero above
+   already says what it waits for, so the card is not drawn twice.
 
 Every figure is read through the module that already decides it: the tracker from
 ``tracker.count``, a day's net from ``mx.daily_series``, the days worth a look from
@@ -25,7 +28,7 @@ from datetime import date
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
 
-from services.production.api import broker_chip
+from services.production.api import broker_chip, week_card
 from services.production.api import days_worth_a_look as worth
 from services.production.api import routes_journal as RJ
 from services.production.api.routes_identity import page
@@ -134,6 +137,8 @@ def journal_tab(request: Request):
         for j in worth.to_start_with(newest, flags)
     ]
     counted = tracker.count(record, given)
+    # Your week: the latest closed week in his file, opening /week (it left Home, 25 Dec 2026).
+    your_week = week_card.build(record, week_card.today())
     return page(
         request,
         "journals.html",
@@ -150,6 +155,8 @@ def journal_tab(request: Request):
         TW=tracker,
         tonight=tonight,
         week=week,
+        your_week=your_week,
+        WW=week_card,
         worth_rows=worth_rows,
         looked_worth=sum(1 for r in worth_rows if r["looked"]),
         has_journals=bool(newest),

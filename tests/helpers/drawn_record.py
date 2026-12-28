@@ -53,8 +53,8 @@ def drawn_from(client, monkeypatch, record):
         _trips, imp, _context = got
         return None, (record, imp, SF.record_context(record))
 
-    def load_for(sess, trader, **kw):  # Home reads the record straight from the loader
-        _trips, imp = real_load_for(sess, trader, **kw)
+    def load_for(sess, trader, *more, **kw):  # Home reads the record straight from the loader
+        _trips, imp = real_load_for(sess, trader, *more, **kw)
         return record, imp
 
     for module in (RM, RN, RP):

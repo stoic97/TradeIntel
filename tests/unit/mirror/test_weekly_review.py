@@ -4,7 +4,7 @@ The gate is the ticket's, narrowed by the founder's comments: 18894 (the weekly 
 figures beside the middle of his earlier weeks, which rules held, one keep / change / add choice
 for next week), 18915 (Q1-Q5: the week card's week, the middle of his last 8 weeks and gate 2's
 five rows dropped, trades not days, "what repeated" left out with no placeholder, build now) and
-18927 (Home's "Your week ›" opens this page; no new card).
+18927 (Home's "Your week ›" opens this page; no new card). Since 1452 the Journal opens it.
 
 The figures below are worked by hand from the fixtures before any run. The page's new words are
 typed here from the PR's "pending D9" list, never read back from the module.
@@ -36,7 +36,7 @@ ROUTE = "/week"
 
 # --- the week card's words, D9-signed on 1313 (comment 18626, signed in 18627) ---
 CARD_TITLE = "Your week"
-CARD_UNDER = "{monday} to {friday}, beside your usual week: the middle of your last 8."
+CARD_DATES = "{monday} to {friday}"  # the page names its week; the under line is the card's
 CARD_ROWS = ("Trades", "Result after charges", "Made money")
 HIDE = "Hide until next week"
 
@@ -53,10 +53,9 @@ RULES_HEAD = "Your rules this week"
 KEPT = "Kept on {k} of {n} trading days"
 NO_TRADES_UNDER = "No trades under it this week"
 NO_AFTER = "No trades after the line this week"
-JOURNAL_HEAD = "Your Journal this week"
+DAYS_HEAD = "Your days this week"  # 1452 (comment 19318): the days card holds the Journal days
 NO_JOURNAL = "Nothing written in your Journal this week."
 NEXT_HEAD = "Next week"
-NEXT_LINE = "Keep your rules, change one, or add one."
 NO_RULE_HERE = NO_RULE + "."  # rikk's review of 22 Dec, point 5: a full stop, as the page's others
 GONE = "Keep my rules"  # rikk's review of 22 Dec, point 3: one choice per rule, never one for all
 SECOND_NAME = re.compile(r"If I've|→ stop for the day|→ no new trade")  # 1375's guard
@@ -212,13 +211,13 @@ def test_the_page_opens_on_the_week_just_closed_in_the_week_cards_words(
     assert CARD_TITLE in said
     friday = monday + timedelta(days=4)
     assert (
-        CARD_UNDER.format(monday=monday.strftime("%d %b %Y"), friday=friday.strftime("%d %b %Y"))
+        CARD_DATES.format(monday=monday.strftime("%d %b %Y"), friday=friday.strftime("%d %b %Y"))
         in said
     )
     for row in CARD_ROWS:
         assert row in said
     assert HIDE not in said  # the page is not the card Home hid
-    assert '<h1 class="title" id="week-card-title">Your week</h1>' in response.text
+    assert '<h1 class="title">Your week</h1>' in response.text
 
 
 def test_the_weeks_figures_are_the_week_cards_own(client, engine, monkeypatch):
@@ -366,7 +365,7 @@ def test_next_week_is_one_choice_keep_change_or_add_naming_nothing_for_him(
     second = _rule(engine, tid, factor="last_hour", value=14)
     html = client.get(ROUTE).text
     said = words(html)
-    assert NEXT_HEAD in said and NEXT_LINE in said
+    assert NEXT_HEAD in said
     next_week = html[html.index('data-section="next-week"') :]
     # review point 3: no one tap for all; each rule in force has the card's own Keep it (the same
     # form the card posts, a plain form that works with no script) beside its Change it
@@ -536,7 +535,7 @@ def test_each_rule_shows_by_its_one_name_in_both_sections(client, engine, monkey
     _rule(engine, tid)
     html = client.get(ROUTE).text
     rules_part = html[
-        html.index('data-section="week-rules"') : html.index('data-section="week-journal"')
+        html.index('data-section="week-rules"') : html.index('data-section="next-week"')
     ]
     next_part = html[html.index('data-section="next-week"') :]
     assert "At most 1 trade in a day" in words(rules_part)
@@ -551,7 +550,7 @@ def test_the_days_he_wrote_in_his_journal_that_week_each_open_their_day(
     monday, wednesday = _closed_week(trips)
     _on(monkeypatch, wednesday)
     said = words(client.get(ROUTE).text)
-    assert JOURNAL_HEAD in said and NO_JOURNAL in said
+    assert DAYS_HEAD in said and NO_JOURNAL in said
     inside, outside = (monday + timedelta(days=1)).isoformat(), (monday - timedelta(days=3))
     ids = {}
     with make_session(engine) as sess:
@@ -587,12 +586,13 @@ def test_the_days_he_wrote_in_his_journal_that_week_each_open_their_day(
     assert "made-up note" not in html  # the day opens; his words stay in his Journal
 
 
-def test_home_your_week_opens_this_page(client, engine, monkeypatch):
+def test_home_no_longer_opens_this_page(client, engine, monkeypatch):
+    """1452: the week left Home; the Journal's Your week card opens it (walked in
+    test_week_in_journal, on a record with day Journals)."""
     _tid, trips, _ = _trader_and_trips(engine)
     _on(monkeypatch, _closed_week(trips)[1])
-    html = client.get("/").text
-    assert f'<a class="link hn-week__link" href="{ROUTE}">Your week ›</a>' in html
-    assert 'id="week-card-title"' not in html  # no new card on Home
+    home = client.get("/").text
+    assert "Your week ›" not in words(home) and f'href="{ROUTE}"' not in home
 
 
 def test_the_page_names_no_score_grade_streak_cause_or_other_trader(client, engine, monkeypatch):

@@ -4,7 +4,9 @@
       1. The hero, in Home's blue: his tracker (journal/tracker.py), and the next day he hasn't
          looked back at, its first question right here. A chip is a submit button on the day
          page's own route, so a tap works with JavaScript off.
-      2. How your trades ended | Your days (his last five day Journals; the days worth a look).
+      2. Your week (opening /week) | Your days (his last five day Journals).
+      3. Days worth a look; beside it How your trades ended, once the tracker shows (locked, the
+         hero already says it). Laptop width and up: two columns; a lone card takes the row.
     Desktop is Home's wide page (hs-body, Home's cards); a phone stacks the same in order.
     His reason is never set beside a result (fields.COUNTED; ask, never score, 12 Nov 2026).
     New words wait for D9 on the ticket. -#}
@@ -118,13 +120,48 @@
     </div>
   </section>
 
-  <div class="jx-row2">
+  {#- Row 1: Your week (the latest closed week in his file, opening /week) | Your days. -#}
+  <div class="jx-row2{% if not your_week %} jx-row2--one{% endif %}">
+    {%- if your_week %}{% set W = your_week %}
+    <a class="card jx-card-week" href="/week" aria-labelledby="jx-yw-title" data-jx="your-week">
+      <div class="jx-head"><h2 class="card-title" id="jx-yw-title">{{ WW.TITLE }}</h2><span class="link">{{ WW.OPEN }}</span></div>
+      <p class="body-small jx-under">{{ W.under }}</p>
+      {%- if W.why %}{% set why = WW.parts(WW.WHY, W.held_after) %}
+      <p class="body-small wk-why">{{ why[0] }}<span class="num">{{ Figure(W.held_after, "positions")|count }}</span>{{ why[1] }}</p>
+      {%- endif %}
+      <div class="wk-kpis wk-mini">
+        <div class="wk-mini__cell"><p class="wk-mini__k">{{ WW.TRADES }}</p><p class="wk-mini__n"><span class="num">{{ Figure(W.trades, unit_noun())|count }}</span></p>{% if W.usual_trades is not none %}<p class="wk-mini__was">{{ WW.USUAL }} <span class="num">{{ Figure(W.usual_trades, unit_noun())|count }}</span></p>{% endif %}</div>
+        <div class="wk-mini__cell wk-kpi--result"><p class="wk-mini__k">{{ WW.RESULT }}</p><p class="wk-mini__n"><span class="num num--{{ W.net|tone }}">{{ Figure(W.net, "rupees")|rupees }}</span></p>{% if W.usual_net is not none %}<p class="wk-mini__was">{{ WW.USUAL }} <span class="num">{{ Figure(W.usual_net, "rupees")|rupees }}</span></p>{% endif %}</div>
+        <div class="wk-mini__cell"><p class="wk-mini__k">{{ WW.MADE }}</p><p class="wk-mini__n"><span class="num">{{ Figure(W.made_money, unit_noun())|count }}</span> <span class="wk-mini__of">of <span class="num">{{ Figure(W.trades, unit_noun())|count }}</span> {{ unit_noun(W.trades) }}</span></p>{% if W.usual_made is not none %}<p class="wk-mini__was">{{ WW.USUAL }} <span class="num">{{ Figure(W.usual_made, unit_noun())|count }}</span></p>{% endif %}</div>
+      </div>
+    </a>
+    {%- endif %}
+
+    <section class="card jx-week" aria-labelledby="jx-week-title" data-jx="days">
+      <div class="jx-head"><h2 class="card-title" id="jx-week-title">Your days</h2><a class="link" href="/journals/catch-up">Every day ›</a></div>
+      <ol class="jx-week__days">
+        {%- for d in week %}
+        <li><a class="jx-week__day{% if d.due %} jx-week__day--due{% endif %}" href="/journals/{{ d.j.id }}">
+          <span class="jx-week__wd">{{ d.wd }}</span>
+          <span class="jx-week__date">{{ Figure(d.date, "day of the month")|count }}</span>
+          <span class="jx-week__net num num--{{ d.net|tone if d.net is not none else 'plain' }}">{% if d.net is not none %}{{ Figure(d.net, "rupees")|rupees }}{% endif %}</span>
+          <span class="jx-week__seen{% if d.looked %} jx-week__seen--on{% endif %}">{{ "✓" if d.looked else "" }}</span>
+        </a></li>
+        {%- endfor %}
+      </ol>
+      <p class="body-small jx-faint jx-week__key">✓ looked back · outlined: next to look back at</p>
+    </section>
+  </div>
+
+  {#- Row 2: Days worth a look, its own card; beside it How your trades ended once the tracker
+      shows. While it is locked the hero above already says what it waits for. -#}
+  {%- set ended = T.plan.shown %}
+  {%- if ended or worth_rows %}
+  <div class="jx-row2{% if not (ended and worth_rows) %} jx-row2--one{% endif %}">
+    {%- if ended %}
     <section class="card jx-track" aria-labelledby="jx-track-title" data-jx="ended">
       <div class="jx-head"><h2 class="card-title" id="jx-track-title">How your trades ended</h2><a class="link" href="/journals/answers">All you've said ›</a></div>
       <p class="body-small jx-under">{{ TW.ENDED_UNDER }}</p>
-      {%- if not T.plan.shown %}
-      <p class="body jx-faint">{{ said(TW.ENDED_LOCKED, T.plan.need, "trades") }}</p>
-      {%- else %}
       <div class="jx-track__split">
         {%- for side in T.sides %}
         <div class="jx-track__side"><p class="jx-track__k">{{ side.label }}</p><p class="jx-track__big2"><span class="num">{{ Figure(side.trades, unit_noun())|count }}</span> <span class="jx-track__unit">{{ unit_noun(side.trades) }}</span></p><p class="jx-track__v">{% if side.made_money is not none %}{{ said(TW.MADE_MONEY, side.made_money, "trades") }}{% endif %}</p></div>
@@ -142,27 +179,14 @@
       </ul>
       <p class="body-small jx-faint">{{ TW.MIX_BASIS }} {% if T.reasons_compare %}{{ TW.MIX_BASIS_LATELY }}{% else %}{{ TW.MIX_SOON }}{% endif %} {{ TW.MIX_NEVER_BESIDE }}</p>
       {%- endif %}
-      {%- endif %}
     </section>
-
-    <section class="card jx-week" aria-labelledby="jx-week-title" data-jx="days">
-      <div class="jx-head"><h2 class="card-title" id="jx-week-title">Your days</h2><a class="link" href="/journals/catch-up">Every day ›</a></div>
-      <ol class="jx-week__days">
-        {%- for d in week %}
-        <li><a class="jx-week__day{% if d.due %} jx-week__day--due{% endif %}" href="/journals/{{ d.j.id }}">
-          <span class="jx-week__wd">{{ d.wd }}</span>
-          <span class="jx-week__date">{{ Figure(d.date, "day of the month")|count }}</span>
-          <span class="jx-week__net num num--{{ d.net|tone if d.net is not none else 'plain' }}">{% if d.net is not none %}{{ Figure(d.net, "rupees")|rupees }}{% endif %}</span>
-          <span class="jx-week__seen{% if d.looked %} jx-week__seen--on{% endif %}">{{ "✓" if d.looked else "" }}</span>
-        </a></li>
-        {%- endfor %}
-      </ol>
-      <p class="body-small jx-faint jx-week__key">✓ looked back · outlined: next to look back at</p>
-      {%- if worth_rows %}
+    {%- endif %}
+    {%- if worth_rows %}
+    <section class="card jx-worth" aria-labelledby="jx-worth-title" data-jx="worth-card">
       {%- if looked_worth == worth_rows|length %}
-      <p class="jx-sub jx-sub--done" data-jx="worth-done">Days worth a look · all <span class="num">{{ Figure(looked_worth, "days")|count }}</span> looked back at ✓</p>
+      <p class="jx-sub jx-sub--done" id="jx-worth-title" data-jx="worth-done">Days worth a look · all <span class="num">{{ Figure(looked_worth, "days")|count }}</span> looked back at ✓</p>
       {%- else %}
-      <h3 class="jx-sub">Days worth a look <span class="body-small jx-faint">· <span class="num">{{ Figure(looked_worth, "days")|count }}</span> of <span class="num">{{ Figure(worth_rows|length, "days")|count }}</span></span></h3>
+      <h2 class="card-title" id="jx-worth-title">Days worth a look <span class="body-small jx-faint">· <span class="num">{{ Figure(looked_worth, "days")|count }}</span> of <span class="num">{{ Figure(worth_rows|length, "days")|count }}</span></span></h2>
       <ul class="jx-worth__rows" data-jx="worth">
         {%- for r in worth_rows %}
         <li><a class="jx-worth__row" href="/journals/{{ r.j.id }}">
@@ -174,9 +198,10 @@
         {%- endfor %}
       </ul>
       {%- endif %}
-      {%- endif %}
     </section>
+    {%- endif %}
   </div>
+  {%- endif %}
   {%- endif %}
 </div>
 {% endblock %}

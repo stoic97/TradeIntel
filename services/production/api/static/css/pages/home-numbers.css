@@ -17,8 +17,6 @@
 @media (hover: hover) { .hn .card:hover, .hn.card:hover { transform: translateY(-1px); box-shadow: var(--hs-shadow-up); } }
 @media (prefers-reduced-motion: reduce) { .hn .card, .hn.card { transition: none; } .hn .card:hover, .hn.card:hover { transform: none; } }
 .hn-recent > .hs-row { margin: 0; }
-.hn-week { display: flex; justify-content: flex-end; margin: var(--space-2) 0 0; }
-.hn-week__link { display: inline-flex; align-items: center; min-height: 44px; font: 600 14px/20px var(--font-sans); }
 
 .hs-row > * {margin: 0; min-width: 0;}
 .hs-row {display: flex; flex-direction: column; gap: var(--hs-pad);}

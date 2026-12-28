@@ -1,7 +1,7 @@
 {#- Home's Recently row: Your last session (his latest trading day, 2-3 facts that hold, a
-    timeline of its trades, his own note) beside Your last 30 trading days against all time, and
-    "Your week ›" when the week just closed is in his record. Decided in home_recent; no advice,
-    and the arrows say direction only, never better or worse. -#}
+    timeline of its trades, his own note) beside Your last 30 trading days against all time. Your
+    week opens from the Journal, not here. Decided in home_recent; no advice, and the arrows say
+    direction only, never better or worse. -#}
 <div class="hn hn-recent">
   <div class="hs-row hs-row--recent">
     {%- if session %}{% set S = session %}
@@ -35,7 +35,4 @@
     </section>
     {%- endif %}
   </div>
-  {%- if week_href %}
-  <p class="hn-week"><a class="link hn-week__link" href="{{ week_href }}">Your week ›</a></p>
-  {%- endif %}
 </div>

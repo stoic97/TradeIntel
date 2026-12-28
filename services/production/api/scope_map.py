@@ -174,17 +174,18 @@ HOME_TOUR_STEPS = (
     "After each session, your trades come in: sync your broker, or upload a file.",
     "Read your edge, then tap Why?",
     "Check your rules: tap Your rules.",
-    "On Sunday, see your week: tap Your week.",
+    "After each week, see your week: open your Journal.",
 )
 """Guide me's four steps on Home, as signed by the founder."""
 
 
-def home_tour(edge: bool = True, focus: bool = True, week: bool = True) -> tuple[TourCard, ...]:
+def home_tour(edge: bool = True, focus: bool = True) -> tuple[TourCard, ...]:
     """Home's "Guide me": it opens with how Scope works, four steps, each pointing at the place
     on Home it names. Home opens it only from the button, never by itself. The steps say where
     things are; never a figure, a score or advice. A step whose place is not on this Home lights
     the place that holds it instead (a founder ruling): Your edge's chip or Account progress; Your
-    focus's "Your rules ›" or the nav's Rules; "Your week ›" or the Recently row."""
+    focus's "Your rules ›" or the nav's Rules. Your week opens from the Journal (the founder's
+    ruling of 25 Dec 2026), so its step lights the nav's Journal."""
     one, two, three, four = HOME_TOUR_STEPS
     return (
         TourCard(
@@ -198,7 +199,7 @@ def home_tour(edge: bool = True, focus: bool = True, week: bool = True) -> tuple
                     '.hm-focus a[href="/rules"]' if focus else '.bottom-nav a[href="/rules"]',
                     three,
                 ),
-                TourStep(".hn-week__link" if week else ".hn-recent", four),
+                TourStep('.bottom-nav a[href="/journals"]', four),
             ),
         ),
     )
