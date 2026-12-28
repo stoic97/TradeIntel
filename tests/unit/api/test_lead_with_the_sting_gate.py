@@ -22,6 +22,7 @@ from services.production.mirror import metrics as mx
 from services.shared.conditions import multiplicity
 from services.shared.schemas import scope_v1 as s
 from tests.helpers.form_token import token_for
+from tests.helpers.hub_answers import hub_of
 from tests.helpers.scope_chapters import chapter_page, readable
 from tests.helpers.scope_facts import fact_page
 from tests.helpers.upload import DUPES, sign_up, upload
@@ -209,5 +210,8 @@ WEEK = {
 
 
 def test_the_worst_days_line_pins_its_own_figures(monkeypatch):
-    hub = readable(served(monkeypatch, "weekreader", WEEK).get("/mirror").text)
+    # Moved by hand (one story, 26 Dec 2026): the chapters' answers left Scope home; read on the
+    # same record (tests/helpers/hub_answers.hub_of).
+    assert served(monkeypatch, "weekreader", WEEK).get("/mirror").status_code == 200
+    hub = readable(hub_of("weekreader"))
     assert "Your five worst days: −₹1,500. Your other 2 days: +₹700." in hub

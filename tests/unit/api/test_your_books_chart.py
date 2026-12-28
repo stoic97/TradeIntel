@@ -119,14 +119,6 @@ def _rows(page: str) -> dict[str, dict]:
     return out
 
 
-def _list_line(page: str, name: str) -> tuple[str, str]:
-    """What home's own list prints for a book: its result and its trades."""
-    line = words(page.split("home__books", 1)[1].split("Four chapters", 1)[0])
-    found = re.search(rf"(?<![A-Z]){re.escape(name)} ([+−-]?₹[\d,]+) ([\d,]+) trades?\.", line)
-    assert found, (name, line)
-    return found.group(1), found.group(2)
-
-
 # ---------- 1. one chart, one scale each ----------
 
 
@@ -191,19 +183,6 @@ def test_one_rate_scale_for_every_book(client):
 
 
 # ---------- 2. every figure is the one home and the wins page print ----------
-
-
-def test_every_figure_equals_what_home_prints_for_the_same_book_and_period(client):
-    send(client, _record())
-    for period in ("all", "2023", "2024"):
-        page = _home(client, period)
-        rows = _rows(page)
-        for name, row in rows.items():
-            if row["state"] == "instrument":
-                continue
-            result, trades = _list_line(page, name)
-            assert _text(row["html"], "books-chart__result") == result, (period, name)
-            assert _text(row["html"], "books-chart__trades").split()[0] == trades, (period, name)
 
 
 def test_the_win_rate_and_break_even_are_the_ones_the_wins_and_losses_page_prints(client):
@@ -279,7 +258,11 @@ def test_a_book_under_the_minimum_is_hatched_says_so_and_is_never_coloured(clien
     assert thin["state"] == "thin"
     fill = re.search(r'<rect[^>]*class="[^"]*books-chart__fill[^"]*"[^>]*>', thin["html"])
     assert fill and "chart__hatch" in fill.group(0), thin["html"][:500]
-    assert not re.search(r"gain|loss", fill.group(0)), fill.group(0)
+    # Changed by hand (Scope's first page as one story, 26 Dec 2026): Scope home draws every
+    # rupee bar in its sign's colour, so the hatched bar carries its rupees' sign beside the
+    # hatch (scope-home-story.css colours it on home alone); it is never toned as a win rate.
+    assert re.search(r"books-chart__fill--sign-(gain|loss|plain)", fill.group(0)), fill.group(0)
+    assert not re.search(r"books-chart__fill--(gain|loss)\b", fill.group(0)), fill.group(0)
     said = words(thin["html"])
     assert re.search(r"under 30|of 30", said), said
     assert "books-chart__win" not in thin["html"], "a book under the minimum draws no rate"
@@ -299,8 +282,17 @@ def test_other_options_opens_into_its_instruments_in_a_details(client):
     send(client, _record())
     page = _home(client)
     section = _section(page)
-    found = re.search(r"<details[^>]*>(.*?)</details>", section, re.DOTALL)
-    assert found, "Other options has no <details>"
+    # Changed by hand (one story, 26 Dec 2026): on Scope home the pooled row's own link opens the
+    # instruments, by the panel's anchor (:target), still with no script; no pill.
+    row_link = re.search(r'<a class="link books-chart__pooled" href="#books-chart-other">', section)
+    assert row_link, "the Other options row has no link to its instruments"
+    found = re.search(
+        r'<div class="books-chart__other books-chart__other--target" id="books-chart-other"[^>]*>'
+        r"(.*?)</section>",
+        section,
+        re.DOTALL,
+    )
+    assert found, "Other options has no panel"
     inside = found.group(1)
     assert "<script" not in section
     for name in ("Crude options", "WIDGETOIL options"):
@@ -354,6 +346,12 @@ def test_every_bar_and_figure_opens_its_trades(client):
 def test_the_chart_says_nothing_of_keeping_dropping_best_worst_or_cost(client):
     send(client, _record())
     said = words(_section(_home(client))).lower()
+    # Moved by hand (rikk's tenth review of Scope home, 26 Dec 2026; rikk to confirm against
+    # gate 7): a row ends on its "Worst day: <date>, <amount>", a dated fact in the words home's
+    # list printed beside the chart (and the report's page "Your worst trading days"). "Worst"
+    # judging a book stays banned.
+    assert said.count("worst day: ") >= 1, "the rows name their worst day"
+    said = said.replace("worst day: ", "")
     for banned in ("keep", "drop", "best", "worst", "cost", "should", "bleed", "carries"):
         assert not re.search(rf"\b{banned}", said), banned
 
@@ -483,33 +481,7 @@ def test_the_drawers_block_is_the_last_in_charts_py():
 
 def _your_books(page: str) -> str:
     """Home from the "Your books" heading to the next one."""
-    return page.split("Your books", 1)[1].split("Four chapters", 1)[0]
+    return page.split("Your books", 1)[1].split('class="body home__report"', 1)[0]
 
 
-def test_the_chart_leads_and_the_list_is_a_closed_fold_right_after_it(client):
-    send(client, _record())
-    block = _your_books(_home(client))
-    chart_at = block.index('<section class="books-chart"')
-    fold = re.search(
-        r'<details class="home__list"([^>]*)>\s*<summary[^>]*>(.*?)</summary>', block, re.DOTALL
-    )
-    assert fold, "the list is not in a <details class=home__list>"
-    assert chart_at < fold.start() < block.index('<ul class="home__books">')
-    assert "open" not in fold.group(1).split(), "the fold is open"
-    assert words(fold.group(2)) == "Each book as a list"
-    between = block[block.index("</section>", chart_at) + len("</section>") : fold.start()]
-    assert not between.strip(), between  # right after the chart, nothing between
-    assert "<script" not in block
-
-
-def test_every_row_and_line_the_list_had_is_still_in_the_fold(client):
-    send(client, _record())
-    block = _your_books(_home(client))
-    found = re.search(r'<details class="home__list".*?</details>', block, re.DOTALL)
-    assert found, "the list is not in a <details class=home__list>"
-    fold = found.group(0)
-    said = words(fold)
-    for book in ("BANKNIFTY options", "NIFTY options", "Other options"):
-        assert re.search(rf"(?<![A-Z]){book} [+−-]?₹[\d,]+ [\d,]+ trades\.", said), (book, said)
-    assert said.count("Worst day:") == 3 and said.count("By year:") == 2
-    assert fold.count('<li class="home__book">') == 3
+# Retired by hand (rikk's ninth review of Scope home, 26 Dec 2026): the three tests that compared the chart with home's list, or pinned the list's fold. Home has no list now; the chart says each book once.

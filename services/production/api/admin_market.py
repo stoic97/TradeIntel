@@ -11,7 +11,7 @@ statement, so the card costs the page no query of its own.
 from __future__ import annotations
 
 import json
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -33,6 +33,17 @@ SAID = {
     "pin-no-refresh": "Log in to Fyers first: the PIN is kept only beside a refresh token.",
     "disconnected": "Disconnected. The day's login, the refresh token and the PIN are deleted.",
 }
+# The timer starts a run every ten minutes, so an hour without one means it is not running.
+# Any recorded run counts, a "needs login" one too: the timer fired.
+QUIET_FOR = timedelta(hours=1)
+NOT_IN_THE_HOUR = "The market sync has not run in the last hour."
+NOT_YET = "The market sync has not run yet."
+
+
+def _quiet(run_at: datetime | None, now: datetime) -> str | None:
+    if run_at is None:
+        return NOT_YET
+    return NOT_IN_THE_HOUR if now - run_at > QUIET_FOR else None
 
 
 def _day(text: str | None) -> str:
@@ -95,6 +106,7 @@ def build(
         "ask_pin": refresh_ends is not None and refresh_ends > now,
         "rows": rows,
         "run": f"{_when(run_at)}, {run_result}" if run_at else "no run yet",
+        "quiet": _quiet(run_at, now),
         "waiting": waiting,
         "said": None,
     }

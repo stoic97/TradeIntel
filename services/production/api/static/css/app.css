@@ -246,6 +246,78 @@ button.guess__option { width: 100%; padding: 0; background: none; border: 0; bor
 /* Scope home's verdict by book and its chapters (TICKET-823); the kit draws neither. */
 .home__start { margin-top: var(--space-4); }
 .home__heading { margin-top: var(--space-5); }
+.home__eyebrow { margin-top: var(--space-6); }
+/* Scope home: the broker is a slim line under the filter, not a boxed card. */
+.screen:has(> .stage--home) .account-chip { display: inline-block; vertical-align: middle; border: 0; padding: 0; margin: 0 0 var(--space-2); }
+/* Scope home's hook, under the headline: the dial's shaded part named, each side on its own line,
+   one button. A rule in the action blue ties it to the shaded wedge; not a boxed card. */
+.home-lead { margin-top: var(--space-6); padding: var(--space-1) 0 var(--space-1) var(--space-5); border-left: 3px solid var(--color-action-blue); }
+.home-lead__title { margin: 0 0 var(--space-3); font: 600 20px/28px var(--font-sans); color: var(--color-ink); }
+.home-lead__side { margin: 0 0 var(--space-2); font: 400 17px/26px var(--font-sans); }
+.home-lead__was { margin: 0 0 var(--space-2); }
+.home-lead > .btn { margin-top: var(--space-3); }
+.screen:has(> .stage--home) .home-groups { margin-top: var(--space-6); }
+/* The hook says the marked part of the dial, so its row in the list is hidden from sight on home;
+   a screen reader still hears every wedge in the list. */
+.screen:has(.home-lead) .home-groups__row--marked { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.home__next { margin: var(--space-1) 0 0; }
+/* The dial's other three parts get their heading; the whole report is one line under the books. */
+.screen:has(> .stage--home) .home__rest { margin-top: var(--space-8); }
+.home__report { margin-top: var(--space-8); }
+/* The four chapters: each title is its link, and an opened one says so quietly beside it. */
+.home__chapter-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-3); margin: 0 0 var(--space-1); }
+.home__chapter-link { font: 600 16px/24px var(--font-sans); color: var(--color-action-blue); text-decoration: none; }
+.home__chapter-link:hover, .home__chapter-link:focus-visible { text-decoration: underline; }
+.home__chapter-state, .home__chapter-pages { font: 400 13px/20px var(--font-sans); color: var(--color-muted); }
+.home__chapter-pages { margin-left: auto; }
+/* Scope home's filter: one pill that opens a dropdown panel over the page (filter-dropdown.js
+   closes it on Escape or a click outside; with no script it opens and closes on the pill). */
+.screen:has(> .stage--home) .report-filter { position: relative; }
+.screen:has(> .stage--home) .report-filter__summary { display: inline-flex; align-items: center; gap: var(--space-2); box-sizing: border-box; min-height: 40px; padding: 0 var(--space-4); border: 1px solid var(--color-hairline); border-radius: 999px; color: var(--color-ink); list-style: none; }
+.screen:has(> .stage--home) .report-filter__summary::-webkit-details-marker { display: none; }
+.screen:has(> .stage--home) .report-filter__summary::after { content: ""; width: 7px; height: 7px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: translateY(-2px) rotate(45deg); }
+.screen:has(> .stage--home) .report-filter__phone[open] > .report-filter__summary::after { transform: translateY(2px) rotate(225deg); }
+.screen:has(> .stage--home) .report-filter__panel { position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; box-sizing: border-box; width: min(440px, calc(100vw - 32px)); max-height: min(60vh, 460px); overflow: auto; padding: var(--space-3) var(--space-4); background: var(--color-page); border: 1px solid var(--color-hairline); border-radius: var(--radius-card); box-shadow: 0 12px 32px rgba(2, 38, 60, 0.14); }
+/* Review round 1 (1536 x 647): the charges line keeps its size, its caveats after it are smaller
+   and muted, and "Counted from your file" is a quiet line, so the hook reaches the first screen.
+   "Your books" and "Four chapters" are the page's section headings. */
+.screen:has(> .stage--home) .home-charges__panel > .gross-line + .gross-line { font-size: 12px; line-height: 18px; color: var(--color-muted); }
+.home__eyebrow { text-transform: none; letter-spacing: 0; font: 500 13px/20px var(--font-sans); color: var(--color-muted); }
+.screen:has(> .stage--home) .home__eyebrow { margin-top: var(--space-3); }
+.screen:has(> .stage--home) .home__heading { margin-top: var(--space-10); font: 600 18px/26px var(--font-sans); color: var(--color-ink); text-transform: none; letter-spacing: 0; }
+/* rikk's eighth review: on home the filter, the charges and the broker share one line. The body is
+   a wrapping flex of full-width rows; those three take their own width and come first, so the
+   shared layout's order (filter, broker, then the page) stays as it is for every other page. */
+.screen:has(> .stage--home) .screen__body { display: flex; flex-wrap: wrap; align-items: center; align-content: flex-start; column-gap: var(--space-3); }
+.screen:has(> .stage--home) .screen__body > * { flex: 0 0 100%; min-width: 0; }
+.screen:has(> .stage--home) .screen__body > .report-filter { order: -3; flex: 0 0 auto; }
+.screen:has(> .stage--home) .screen__body > .home-charges { order: -2; flex: 0 0 auto; }
+.screen:has(> .stage--home) .screen__body > .account-chip { order: -1; flex: 0 0 auto; }
+/* The broker on that line is its icon and Manage: its name and "From your file of ..." are still
+   read out, and the Manage menu lists each account with its state; a Renew link stays a link. */
+.screen:has(> .stage--home) .account-chip__row > .account-chip__who, .screen:has(> .stage--home) .account-chip__row > span.account-chip__state { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.screen:has(> .stage--home) .account-chip__manage { position: relative; margin-left: 0; }
+.screen:has(> .stage--home) .account-chip__menu { position: absolute; z-index: 30; top: calc(100% + 6px); right: 0; box-sizing: border-box; width: max-content; max-width: min(360px, calc(100vw - 32px)); padding: var(--space-3) var(--space-4); background: var(--color-page); border: 1px solid var(--color-hairline); border-radius: var(--radius-card); box-shadow: 0 12px 32px rgba(2, 38, 60, 0.14); }
+/* rikk's eleventh review: what Start here's two lines count, over them, quiet. */
+.home-lead__frame { margin: var(--space-2) 0 var(--space-1); font-size: 14px; line-height: 20px; color: var(--color-muted); }
+/* rikk's seventh review: the charges fold into one pill, as the filter does, opening to a panel. */
+.home-charges { position: relative; display: inline-block; vertical-align: middle; margin: 0 0 var(--space-2); }
+.home-charges__summary { display: inline-flex; align-items: center; gap: var(--space-2); box-sizing: border-box; min-height: 40px; padding: 0 var(--space-4); border: 1px solid var(--color-hairline); border-radius: 999px; font: 400 13px/20px var(--font-sans); color: var(--color-ink); cursor: pointer; list-style: none; }
+.home-charges__summary::-webkit-details-marker { display: none; }
+.home-charges__summary::after { content: ""; width: 7px; height: 7px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: translateY(-2px) rotate(45deg); }
+.home-charges[open] > .home-charges__summary::after { transform: translateY(2px) rotate(225deg); }
+.home-charges__panel { position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; box-sizing: border-box; width: min(480px, calc(100vw - 32px)); padding: var(--space-3) var(--space-4); background: var(--color-page); border: 1px solid var(--color-hairline); border-radius: var(--radius-card); box-shadow: 0 12px 32px rgba(2, 38, 60, 0.14); }
+/* Scope home: the charges basis is one compact unit above the result (TICKET-828), the same words,
+   tight, with its two taps side by side; the filter's one line sits by the broker line. Home only:
+   gross-line is every page's class. */
+.screen:has(> .stage--home) .home-charges__panel > .gross-line { margin: var(--space-1) 0; }
+.screen:has(> .stage--home) .home-charges__panel > .charges-tap { display: inline-block; margin: 0 var(--space-4) 0 0; vertical-align: top; }
+.screen:has(> .stage--home) .home-charges__panel > .charges-tap__change { display: inline-block; margin: 0; vertical-align: top; }
+/* Review round 2: the filter pill and the broker share one line. */
+.screen:has(> .stage--home) .report-filter { display: inline-block; vertical-align: middle; margin: 0 var(--space-4) var(--space-2) 0; }
+.home__verdict-detail { margin-top: var(--space-2); color: var(--color-ink-2, var(--color-muted)); }
+/* Scope home's headline on a phone: a sentence to read, not a poster (the dial is the hero). */
+.home__verdict { font-size: 28px; line-height: 34px; }
 .home__books, .home__chapters { list-style: none; margin: var(--space-2) 0 0; padding: 0; }
 .home__book, .home__chapter { padding: var(--space-3) 0; border-top: 1px solid var(--color-hairline); }
 .home__book-head { display: flex; justify-content: space-between; gap: var(--space-3); }
@@ -418,6 +490,16 @@ button.guess__option { width: 100%; padding: 0; background: none; border: 0; bor
   .screen:has(> .stage:not(.stage--door)) > .stage { grid-column: 2; grid-row: 2; position: sticky; top: 104px; margin-top: var(--space-8); padding-bottom: var(--space-6); border-radius: var(--radius-card); }
   .screen:has(> .stage:not(.stage--door)) > .screen__body { grid-column: 3; grid-row: 2; max-width: none; margin: 0; padding: var(--space-8) 0 0; }
   .stage .scope { width: min(100%, 460px); }
+  /* The dial card is pinned beside the story and holds the dial only, sized from the screen's
+     height so the whole dial is in view: the card's own top (104px), its padding (52px), the
+     lockup and its gap (47px) and 16px under it, the dial's 720 x 560 shape, never past 608px. */
+  .screen:has(> .stage:not(.stage--door)) > .stage { transition: top 0.2s ease; }
+  .screen:has(> .stage:not(.stage--door)) .stage__dial .scope.scope--desktop { width: min(100%, 608px, calc((100vh - 219px) * 720 / 560)); margin-inline: auto; }
+  /* Scope home: once the page scrolls the header is 56px, not 72px (header-compact.js), and the
+     pinned card moves up with it. Only its place moves: nothing resizes while scrolling. */
+  .bottom-nav { transition: height 0.2s ease; }
+  .bottom-nav[data-compact] { height: 56px; }
+  .screen:has(> .bottom-nav[data-compact]) > .stage:not(.stage--door) { top: 72px; }
 
   /* The door (TICKET-857): the phone's shape at the page's width. The navy band runs edge to
      edge, its words start where the form's do (the 760px column and its 64px gutter), and the
@@ -433,7 +515,39 @@ button.guess__option { width: 100%; padding: 0; background: none; border: 0; bor
 
 
   .fact__title { font-size: 40px; line-height: 46px; }
+  /* Scope home's headline after the fact titles' 40px, smaller: the dial stays the page's hero. */
+  .home__verdict { font-size: clamp(24px, 2vw, 28px); line-height: 1.22; text-wrap: balance; }
   .figure .chart, .story-card__chart .chart { width: 100%; }
+}
+
+/* A short laptop screen (under 820px tall): the pinned dial card drops its own PlusEV lockup,
+   which the header above it already shows, so the dial keeps more of its size. */
+@media (min-width: 1024px) and (max-height: 820px) {
+  .screen:has(> .stage:not(.stage--door)) > .stage > .stage__bar { display: none; }
+  .screen:has(> .stage:not(.stage--door)) .stage__dial .scope.scope--desktop { width: min(100%, 608px, calc((100vh - 172px) * 720 / 560)); }
+}
+
+/* With a mouse the dropdown's choices need no finger's 44px: tighter rows show more books. */
+@media (pointer: fine) {
+  .screen:has(> .stage--home) .report-filter__panel .report-filter__choice { min-height: 32px; padding-block: 6px; }
+}
+
+/* Scope home on a laptop, outside the layout block TICKET-845's door guard reads: the filter folds
+   into one line, as on a phone, and opens to its choices. */
+@media (min-width: 1024px) {
+  .screen:has(> .stage--home) .report-filter__phone { display: block; }
+  .screen:has(> .stage--home) .report-filter__desk { display: none; }
+}
+
+/* A wide screen (rikk's tenth review, 26 Dec 2026): at 1440px and up the dial's column grows into
+   the empty margins, 640px to 720px, and the dial with it, 608px to 688px, on every report page
+   alike, so it keeps its size from home into a chapter. The height bound is the one above. */
+@media (min-width: 1440px) {
+  .screen:has(> .stage:not(.stage--door)) { grid-template-columns: minmax(0, 1fr) minmax(0, 720px) minmax(0, 600px) minmax(0, 1fr); }
+  .screen:has(> .stage:not(.stage--door)) .stage__dial .scope.scope--desktop { width: min(100%, 688px, calc((100vh - 219px) * 720 / 560)); }
+}
+@media (min-width: 1440px) and (max-height: 820px) {
+  .screen:has(> .stage:not(.stage--door)) .stage__dial .scope.scope--desktop { width: min(100%, 688px, calc((100vh - 172px) * 720 / 560)); }
 }
 
 /* TICKET-914: the door asks its question first, then answers a trader's first questions. */
