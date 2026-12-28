@@ -126,6 +126,8 @@ def _tallies(sess: Session) -> dict:
         run_result,
         run_summary,
         waiting,
+        refresh_ends,
+        pins,
     ) = sess.execute(
         select(
             func.count().filter(is_view),
@@ -142,6 +144,11 @@ def _tallies(sess: Session) -> dict:
             .select_from(m.MarketDayRequest)
             .where(m.MarketDayRequest.status == "waiting")
             .scalar_subquery(),
+            select(m.MarketRenewal.refresh_expires_at).limit(1).scalar_subquery(),
+            select(func.count())
+            .select_from(m.MarketRenewal)
+            .where(m.MarketRenewal.pin_ciphertext.is_not(None))
+            .scalar_subquery(),
         ).select_from(m.AdminAction)
     ).one()
     return {
@@ -156,6 +163,8 @@ def _tallies(sess: Session) -> dict:
             "run_result": run_result,
             "run_summary": run_summary,
             "waiting": waiting,
+            "refresh_ends": refresh_ends,
+            "pin_kept": bool(pins),
         },
     }
 

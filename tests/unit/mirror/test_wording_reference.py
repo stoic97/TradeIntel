@@ -32,6 +32,7 @@ RETIRED = {
     "Your record": "the long page's title; Scope home's title is the kit's new one (D9)",
     "That is [N] of your result for the whole period, which was [N].": "a share of the net result, which has no floor or ceiling (TICKET-812)",
     "That is a ratio of [N].": "a bare ratio with nothing beside it; the minutes now sit next to the rupees (TICKET-819)",
+    "[N] of [N] rows read · [N] trades · [N] trading days · before charges": 'the trades and the trading days are counted once, over the result ("Counted from your file: [N] trades over [N] trading days"); the foot keeps the rows read (Scope\'s first page as one story, rikk, 26 Dec 2026)',
 }
 """Mirror lines the Scope does not say, each with why. Nothing else may go."""
 
