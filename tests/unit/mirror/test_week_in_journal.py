@@ -52,8 +52,9 @@ WROTE_ON = "You wrote in your Journal on"
 SET_ONE = "Set one and your next week shows each day you kept it."
 START = "Start 10 days with this ›"
 OWN_RULE = "Or set your own rule ›"
+# 19318 signs "only {n} position(s) held past the day": the "(s)" is the signed token, kept.
 WHY = (
-    "The latest week of same-day trades in your file. After it, your file has only 1 position "
+    "The latest week of same-day trades in your file. After it, your file has only 1 position(s) "
     "held past the day, not counted here."
 )
 OPEN = "Open your week ›"
@@ -353,8 +354,9 @@ def test_with_no_closed_week_the_page_says_so_with_no_figure(client, monkeypatch
 
 
 def _zero_file():
-    """Four weeks of one +0.40 trade each (each prints ₹0, none made money), then the week of
-    09 Mar 2026: one trade, -100. Usual: 1 trade, ₹0, 0 made money. Worked by hand."""
+    """Four weeks of one +0.40 trade each (each prints ₹0, and each is on the Winners list, so
+    each made money), then the week of 09 Mar 2026: one trade, -100. Usual: 1 trade, ₹0, 1 made
+    money; the week itself made money 0 of 1. Worked by hand."""
     weeks = ["2026-02-02", "2026-02-09", "2026-02-16", "2026-02-23"]
     trips = [trip(f"z{i}", d, "09:20", "09:40", "0.40") for i, d in enumerate(weeks)]
     return [*trips, trip("z9", "2026-03-09", "09:20", "09:40", -100)]
@@ -365,7 +367,8 @@ def test_a_zero_or_a_count_is_ink_never_red(client, monkeypatch):
     _with_file(monkeypatch, _zero_file())
     hero = _section(client.get("/week").text, 'data-wk="hero"')
     said = words(hero)
-    assert "Usual week: ₹0" in said and "Usual week: 1" in said and "Usual week: 0" in said
+    assert "Usual week: ₹0" in said and said.count("Usual week: 1") == 2
+    assert "Made money 0 of 1 trade" in said
     for usual in re.findall(r'<p class="jx-kpi__was">.*?</p>', hero):
         assert "loss" not in usual and "gain" not in usual, usual
     assert 'wk-money--loss">−₹100<' in hero  # the week's own result is a rupee figure
@@ -425,3 +428,142 @@ def test_the_week_page_and_card_carry_no_inline_style_and_components_css_is_unto
 def test_a_minus_sign_never_leaves_its_figure():
     css = CSS.read_text(encoding="utf-8")
     assert ".wk-kpi .num, .jx-card-week .num { white-space: nowrap; }" in css
+
+
+# ---------- Gate 4: every figure opens its trades and equals the day pages and the Rules page ----
+
+
+def _show_trades(html: str) -> int:
+    """The trade list's own count of what its filters leave: "Show trades {n} of {all}"."""
+    found = re.search(r"Show trades (\d+) of \d+ trades?\b", words(html))
+    assert found, "the trade list names no count"
+    return int(found.group(1))
+
+
+def _made(said: str) -> tuple[int, int]:
+    found = re.search(r"Made money (\d+) of (\d+) trades?", said)
+    assert found, "no Made money figure"
+    return int(found.group(1)), int(found.group(2))
+
+
+def test_made_money_on_the_week_and_the_journal_card_counts_exactly_the_trades_its_link_opens(
+    client, monkeypatch
+):
+    """Megha's review of #583, line 4: a +₹0.40 trade prints ₹0 and is on the Winners list. Week
+    of 23 Mar 2026: Mon p1 +0.40, Tue p2 -100 -> Made money 1 of 2, and its link opens 1 trade,
+    on /week and on the Journal's card alike. Worked by hand."""
+    from tests.helpers.drawn_record import drawn_from
+
+    tiny = [
+        trip("p1", "2026-03-23", "09:20", "09:40", "0.40"),
+        trip("p2", "2026-03-24", "09:20", "09:40", -100),
+    ]
+    monkeypatch.setattr(W, "today", lambda: CHRISTMAS)
+    drawn_from(client, monkeypatch, tiny)
+    hero = _section(client.get("/week").text, 'data-wk="hero"')
+    winners = "/mirror/fact/risk/trades?week=2026-03-23&same_day=yes&result=winners"
+    assert f'href="{winners.replace("&", "&amp;")}"' in hero
+    opened = _show_trades(client.get(winners).text)
+    assert opened == 1
+    assert _made(words(hero)) == (opened, 2)
+    main = _main(client.get("/journals").text)
+    card = words(main[main.index('data-jx="your-week"') : main.index('data-jx="days"')])
+    assert _made(card) == (opened, 2)
+
+
+def test_each_day_of_the_week_equals_its_day_page(engine, client):
+    """The strip's Mon 7 -12000, Tue 8 -500 and Wed 9 -1000 are the figures each day's own page
+    prints as "The day" (opened past its questions, ``?then=day``), and they add up to the hero's
+    -14500 with Thu 10's -1000 (no Journal)."""
+    days = _by_day(engine)
+    html = client.get("/week").text
+    strip = words(_section(html, 'data-wk="days"'))
+    for day, wd, figure in (
+        ("2026-09-07", "Mon 7", "−₹12,000"),
+        ("2026-09-08", "Tue 8", "−₹500"),
+        ("2026-09-09", "Wed 9", "−₹1,000"),
+    ):
+        assert f"{wd} {figure}" in strip, day
+        page = words(_main(client.get(f"/journals/{days[day].id}?then=day").text))
+        found = re.search(r"The day (\S+) (\d+) trades?", page)
+        assert found and found.group(1) == figure, (day, found and found.group(1))
+    assert "Result after charges −₹14,500" in words(_section(html, 'data-wk="hero"'))
+
+
+def _rule_in_force(engine) -> int:
+    with make_session(engine) as sess:
+        trader = sess.scalars(select(m.Trader).order_by(m.Trader.id)).first()
+        rule = m.RuleDeclaration(
+            trader_id=trader.id,
+            text="At most 1 trade in a day",
+            declared_at=datetime(2000, 1, 1, tzinfo=IST),
+            factor="most_trades",
+            value=1,
+            applies_from="2000-01-01",
+            applies_to=None,
+            screen="standing",
+        )
+        sess.add(rule)
+        sess.commit()
+        return rule.id
+
+
+def test_each_rules_figures_this_week_equal_the_rules_pages_trades_for_the_week(engine, client):
+    """ "At most 1 trade in a day" over the week of 07 Sep: after the line is every trade but the
+    day's first. Worked by hand from the fixture's days: Mon 7 trades -11000, Tue 3 -2000, Wed 5
+    -2000 (one +500, t35), Thu 3 -750 -> 18 trades, -15750, 1 made money. The card says so, and
+    the Rules page's list for the week, which its figures open, holds those same 18 rows."""
+    rule = _rule_in_force(engine)
+    html = client.get("/week").text
+    rules = _section(html, 'data-section="week-rules"')
+    assert f'data-rule="{rule}"' in rules
+    assert "After the line: 18 trades · net −₹15,750 · 1 of 18 made money" in words(rules)
+    href = f"/rules/trades?rule={rule}&which=after&week=2026-09-07"
+    assert f'href="{href.replace("&", "&amp;")}"' in rules
+    listed = words(_main(client.get(href).text))
+    assert "18 trades, net −₹15,750" in listed
+    rows = re.findall(r"\d\d:\d\d WIDGETOIL ([−+]₹[\d,]+)", listed)
+    assert len(rows) == 18
+    assert sum(1 for r in rows if r.startswith("+")) == 1
+
+
+def _midweek_file():
+    """Read on Wed 25 Mar 2026: same-day trades s1 (Mon 16 Mar, +100), b1 (Mon 23 Mar, +50) and
+    b2 (Wed 25 Mar, -20), and hp opened Tue 24 Mar, closed Wed 25 Mar: held past the day. The
+    week of 23 Mar is still open, so the week shown is 16 Mar; after it his file has same-day
+    trades (b1, b2) as well as hp, so "only ... held past the day" would be false."""
+    from tests.helpers.week_file import held
+
+    return [
+        trip("s1", "2026-03-16", "09:20", "09:40", 100),
+        trip("b1", "2026-03-23", "09:20", "09:40", 50),
+        held("hp", "2026-03-24", "2026-03-25", 30),
+        trip("b2", "2026-03-25", "09:20", "09:40", -20),
+    ]
+
+
+def test_why_this_week_is_not_said_mid_week_while_his_newest_week_has_same_day_trades(
+    client, monkeypatch
+):
+    monkeypatch.setattr(W, "today", lambda: date(2026, 3, 25))
+    _with_file(monkeypatch, _midweek_file())
+    said = words(client.get("/week").text)
+    assert "16 Mar 2026 to 20 Mar 2026" in said
+    assert "The latest week of same-day trades" not in said
+    # Once that week has ended it is the week shown, and after it comes nothing: no why either.
+    monkeypatch.setattr(W, "today", lambda: CHRISTMAS)
+    said = words(client.get("/week").text)
+    assert "23 Mar 2026 to 27 Mar 2026" in said
+    assert "The latest week of same-day trades" not in said
+
+
+def test_the_why_line_is_the_signed_sentence_word_for_word(client, monkeypatch):
+    """19318's D9: "... only {n} position(s) held past the day, not counted here." The "(s)" is
+    the signed token, for one position as for many."""
+    assert W.WHY == (
+        "The latest week of same-day trades in your file. After it, your file has only {n} "
+        "position(s) held past the day, not counted here."
+    )
+    monkeypatch.setattr(W, "today", lambda: CHRISTMAS)
+    _with_file(monkeypatch, FILE)
+    assert WHY in words(client.get("/week").text)
