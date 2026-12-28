@@ -94,7 +94,7 @@ def look_back(weekday: str, day: str) -> str:
 
 def parts(sentence: str, n: int) -> tuple[str, str]:
     """The sentence's words before and after its count, so a page can mark the count as a
-    figure. The words are the signed ones for any count ("position(s)", 19318)."""
+    figure. The words are the signed ones for any count ("position(s)", as signed)."""
     before, _, after = sentence.partition("{n}")
     return before, after
 
