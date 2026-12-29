@@ -171,7 +171,8 @@ def write(e: FR.Entry, trips: list[mx.Trip], imp, trades_are: str) -> str:
 
 @router.get("/check/{key}.csv")
 def check_csv(request: Request, key: str):
-    if not has_file(key):
+    e = entry(key)
+    if e is None or not has_file(key):
         raise HTTPException(404)
     with make_session(request.app.state.engine) as sess:
         trader = current_trader(request, sess)
@@ -185,7 +186,7 @@ def check_csv(request: Request, key: str):
             raise HTTPException(404) from None  # the record his pages can't read yet either
         if not trips or imp is None:
             raise HTTPException(404)
-        body = write(entry(key), trips, imp, WHOLE_RECORD)
+        body = write(e, trips, imp, WHOLE_RECORD)
     return Response(
         body,
         media_type="text/csv; charset=utf-8",
