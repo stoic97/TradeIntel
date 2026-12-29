@@ -370,3 +370,21 @@ def test_a_text_cell_never_reads_as_a_spreadsheet_formula():
     assert FO.as_text("=HYPERLINK(1)") == "'=HYPERLINK(1)"
     assert FO.as_text("@SUM(1)") == "'@SUM(1)"
     assert FO.as_text("NIFTY 25000 CE") == "NIFTY 25000 CE"
+
+
+def test_a_record_counted_in_contract_days_gets_no_line_that_says_trades(engine):
+    """The registry's lines speak of trades. A Global-only record counts contract-days, so its
+    openers keep only their own signed words, and it has no file, until the registry says them
+    in its unit."""
+    client = upload_client(engine)
+    r = client.post(
+        "/upload",
+        data={"csrf_token": token_for(client), "broker": "dhan"},
+        files=[("file", ("global.csv", TR.GLOBAL_TEXT.encode(), "text/csv"))],
+        follow_redirects=False,
+    )
+    assert r.status_code == 303
+    for path in ("/", "/mirror"):
+        openers, _ = split(main_of(get(client, path)))
+        assert FR.entry("net-pnl").plain not in said(" ".join(openers)), path
+    assert client.get("/check/net-pnl.csv").status_code == 404

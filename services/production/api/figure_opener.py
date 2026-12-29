@@ -28,6 +28,8 @@ from services.production.api import formatting
 from services.production.api import home_progress as HP
 from services.production.api.routes_consent import has_diagnosis_consent
 from services.production.api.routes_identity import current_trader
+from services.production.ctr.adapters import units
+from services.production.ctr.intake import outcomes
 from services.production.ctr.profiles import registry as profiles
 from services.production.db.session import make_session
 from services.production.mirror import figure_registry as FR
@@ -114,7 +116,11 @@ def fields_of(e: FR.Entry) -> list[str]:
 
 
 def entry(key: str) -> FR.Entry | None:
-    """A figure's registry entry, or None for a figure the registry has not written yet."""
+    """A figure's registry entry, or None for a figure the registry has not written yet. The
+    registry's words speak of trades, so a record counted in contract-days gets none of them
+    (and no file) until it says them in that unit."""
+    if not units.current().single_trades:
+        return None
     return next((e for e in FR.ENTRIES if e.key == key), None)
 
 
@@ -122,7 +128,11 @@ def printed_in(*templates: str) -> list[FR.Entry]:
     """The entries these templates print, each once, in the registry's order, read from each
     entry's own list of the places it is printed: a card's opener explains every registered
     figure its card prints."""
-    return [e for e in FR.ENTRIES if any(p.split(": ", 1)[0] in templates for p in e.printed_at)]
+    return [
+        e
+        for e in FR.ENTRIES
+        if any(p.split(": ", 1)[0] in templates for p in e.printed_at) and entry(e.key)
+    ]
 
 
 def has_file(key: str) -> bool:
@@ -184,8 +194,8 @@ def check_csv(request: Request, key: str):
             trips, imp = loader.load_for(sess, trader)
         except (profiles.UnknownInstrument, loader.MisdeclaredQuantityUnit):
             raise HTTPException(404) from None  # the record his pages can't read yet either
-        if not trips or imp is None:
-            raise HTTPException(404)
+        if not trips or imp is None or not outcomes.unit_of(imp).single_trades:
+            raise HTTPException(404)  # no record, or one counted in contract-days (see entry)
         body = write(e, trips, imp, WHOLE_RECORD)
     return Response(
         body,
