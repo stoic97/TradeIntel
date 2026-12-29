@@ -128,9 +128,11 @@ def record(sess: Session, trader: m.Trader) -> dict | None:
     """The hero's Your record: his trades and the span Home's Account progress prints, both from
     ``how_you_got_here.build`` (so the two pages never name different dates), and how fresh it is
     today, the IST day Home's stale-file line reads (``year_view.today``): the line as he reads
-    it, and its tone (``ok`` or ``old``). None only when he has no trades."""
+    it, and its tone (``ok`` or ``old``), and the unit its count is in (``outcomes.unit_of``, as
+    every record page counts it). None only when he has no trades."""
     from services.production.api import how_you_got_here as how
     from services.production.api import year_view
+    from services.production.ctr.intake import outcomes
     from services.production.mirror import loader
 
     trips, imp = loader.load_for(sess, trader)
@@ -148,6 +150,7 @@ def record(sess: Session, trader: m.Trader) -> dict | None:
         fresh = FILE_ENDS.format(day=formatting.day(view["last_day"]))
     return {
         "trades": view["trades"],
+        "unit": outcomes.unit_of(imp),
         "first_day": view["first_day"],
         "last_day": view["last_day"],
         "days": view["days"],
