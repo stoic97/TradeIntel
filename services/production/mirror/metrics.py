@@ -821,7 +821,13 @@ def money_found(trips: list[Trip]) -> MoneyFound:
     best_evening = sum(t.entry_ts.hour >= EVENING_FROM_HOUR for t in best)
     worst_evening = sum(t.entry_ts.hour >= EVENING_FROM_HOUR for t in worst)
     worst_late = sum(t.entry_ts.hour >= LATE_EVENING_FROM_HOUR for t in worst)
-    durations = full and all(t.is_win for t in best) and all(t.is_loss for t in worst)
+    # A median hold needs each of the ten trades' times: a day-level file gives none.
+    durations = (
+        full
+        and all(t.is_win for t in best)
+        and all(t.is_loss for t in worst)
+        and all(has_times(t) for t in best + worst)
+    )
     return MoneyFound(
         same_day_count=len(same_day),
         same_day_net=sum((t.net for t in same_day), Decimal(0)),
@@ -1733,6 +1739,8 @@ class MathRow:
     median_loser: Decimal | None = None
     winners_median_seconds: int | None = None
     losers_median_seconds: int | None = None
+    timed: int = 0
+    """How many of the row's trades have their times: the holds read only these."""
     break_even_percent: Decimal | None = None
     more_winners: int | None = None
     winner_needed: Decimal | None = None
@@ -1771,7 +1779,7 @@ class BiggestLosers:
     count: int
     trades_percent: int
     losses_percent: int
-    median_seconds: int
+    median_seconds: int | None  # over the timed ones only: None where none has its times
     others_median_seconds: int | None
     median_lots: int | None  # options only: a share's "lot" is one share, not a size
     others_median_lots: int | None
@@ -1817,7 +1825,8 @@ def math_row(label: str, trips: list[Trip]) -> MathRow:
     wins = [t.net for t in trips if t.is_win]
     losses = [-t.net for t in trips if t.is_loss]
     be = break_even(trips)
-    held = holding_time(trips)
+    timed = timed_trips(trips)  # a hold needs both times: a trade without them has none
+    held = holding_time(timed)
     balanced = be.percent is not None
     # balanced (percent set) means break_even set both averages too
     loser, winner = cast(Decimal, be.average_loser), cast(Decimal, be.average_winner)
@@ -1837,6 +1846,7 @@ def math_row(label: str, trips: list[Trip]) -> MathRow:
         median_loser=median(losses) if losses else None,
         winners_median_seconds=held.winners_median_seconds,
         losers_median_seconds=held.losers_median_seconds,
+        timed=len(timed),
         break_even_percent=be.percent,
         more_winners=_more_winners(wins, losses, be) if balanced else None,
         winner_needed=needed,
@@ -1844,7 +1854,13 @@ def math_row(label: str, trips: list[Trip]) -> MathRow:
     )
 
 
-def _quick_closes(trips: list[Trip]) -> QuickCloses:
+def _quick_closes(trips: list[Trip]) -> QuickCloses | None:
+    """The shares of the book's timed losers and winners closed within five minutes; None
+    where no trade has its times, as a hold can't be read from a day-level file's day."""
+    trips = timed_trips(trips)
+    if not trips:
+        return None
+
     def quick(side: list[Trip]) -> int:
         closed = sum(1 for t in side if is_quick_close(t))
         return _share(closed, len(side)) if side else 0
@@ -1875,13 +1891,17 @@ def _biggest_losers(trips: list[Trip]) -> BiggestLosers | None:
         sized = [t.lots for t in side if in_lots(t)]
         return int(median(sized)) if sized else None
 
+    def held(side: list[Trip]) -> int | None:
+        timed = timed_trips(side)
+        return int(median(t.holding_seconds for t in timed)) if timed else None
+
     return BiggestLosers(
         above=BIG_LOSS_RUPEES,
         count=len(big),
         trades_percent=_share(len(big), len(trips)),
         losses_percent=_share(sum(-t.net for t in big), sum(-t.net for t in losers)),
-        median_seconds=int(median(t.holding_seconds for t in big)),
-        others_median_seconds=int(median(t.holding_seconds for t in others)) if others else None,
+        median_seconds=held(big),
+        others_median_seconds=held(others),
         median_lots=lots(big),
         others_median_lots=lots(others),
     )
