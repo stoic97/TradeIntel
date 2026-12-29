@@ -1,11 +1,14 @@
 """Your week: the weekly review page. His week against his rules, and beside his earlier weeks.
 
-One page for the week just closed, opened from Home's "Your week ›". Everything on it is read from
-the module that counts it for its own page; nothing is worked out a second way:
+One page for the latest closed week in his tradebook, opened from Home's "Your week ›".
+Everything on it is read from the module that counts it for its own page; nothing is worked out a
+second way:
 
-- **The week and its figures** are the week card's (``week_card.build``): Monday to Friday by the
-  day he closed each trade, the last such week that has ended, beside his usual week (the middle
-  of his own last 8). A week still in progress is never shown.
+- **The week and its figures** are the week card's (``week_card.build``): Monday to Friday, his
+  same-day trades by trading day, the latest such week in his file that has ended, beside his
+  usual week (the middle of his last 8 weeks with trades). Never today's calendar week; a week
+  still in progress is never shown. ``?week=`` (a Monday) opens an earlier closed week with
+  trades; any other value opens the latest.
 - **His rules this week** are the Rules page's cards (``rules.your_rules`` over
   ``rules.adherence``), each by its one name, narrowed to the week's trading days, Monday to
   Sunday: the days each rule was kept, broken or
@@ -26,7 +29,7 @@ from __future__ import annotations
 
 import dataclasses
 from collections.abc import Callable, Mapping, Sequence
-from datetime import date, timedelta
+from datetime import date
 from decimal import Decimal
 
 from fastapi import APIRouter, Request
@@ -96,6 +99,14 @@ def kept_after(kept_on: Mapping[int, str], rule_id: int, sunday: str) -> bool:
     return kept_on.get(rule_id, "") > sunday
 
 
+def wanted(value: str | None) -> date | None:
+    """The Monday ``?week=`` asks for, or None when it is not a date."""
+    try:
+        return date.fromisoformat(value or "")
+    except ValueError:
+        return None
+
+
 def _current(sess, trader) -> list[A.Rule]:
     """His rules in force now, as the Rules page's cards hold them: not ended, not replaced."""
     rules = RR._rules(sess, trader)
@@ -111,16 +122,22 @@ def your_week(request: Request):
         counts, trips, _imp, _fees = RR.counted(sess, trader)
         rules = [c.rule for c in counts]
         today = week_card.today()
-        card = week_card.build(trips, today, rules=rules)
-        monday = week_card.week_closed(today)
-        view: dict = {
-            "week": card,
-            "monday": monday.isoformat(),
-            "friday": (monday + timedelta(days=4)).isoformat(),
-            "sunday": week_days(monday)[1],
-        }
+        nets = SM.trade_nets(trips)
+        want = wanted(request.query_params.get("week"))
+        card = week_card.build(trips, today, rules=rules, nets=nets, want=want)
+        view: dict = {"week": card}
         if card is not None:
-            nets = SM.trade_nets(trips)
+            monday = card.monday
+            weeks = week_card.closed_weeks(trips, today)
+            at = weeks.index(monday)
+            view |= {
+                "monday": monday.isoformat(),
+                "friday": card.friday.isoformat(),
+                "sunday": week_days(monday)[1],
+                # The weeks either side of it in his file, for stepping (``?week=``).
+                "earlier": weeks[at + 1] if at + 1 < len(weeks) else None,
+                "later": weeks[at - 1] if at > 0 else None,
+            }
             last_file = max((t.trading_day for t in trips), default=None)
             cal = RR._calendar(sess, trader)
             view["rules"] = [
@@ -129,13 +146,16 @@ def your_week(request: Request):
             ]
             view["journal_days"] = _journal_days(sess, trader, monday)
         current = _current(sess, trader)
+        closed_sunday = week_days(week_card.week_closed(today))[1]
         kept_on = RR._kept_on(sess, trader)
         view["current"] = [
             {
                 "id": r.id,
                 "name": r.text,
                 "kind": r.factor,
-                "kept": kept_after(kept_on, r.id, view["sunday"]),
+                # "Next week" is the calendar's coming week whichever week of his file is
+                # shown: a keep counts for it once chosen after the last closed Sunday.
+                "kept": kept_after(kept_on, r.id, closed_sunday),
             }
             for r in current
         ]

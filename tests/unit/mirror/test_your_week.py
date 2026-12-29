@@ -1,5 +1,9 @@
 """TICKET-1313: "Your week" on home, the week just closed beside his own usual week.
 
+Since 1451 (rikk's ruling of 25 Dec 2026) the week is read from his tradebook: same-day trades
+by trading day, the latest closed week with trades, beside the middle of his last 8 weeks that
+have trades. The figures below are reworked by hand for that rule.
+
 The usual week is the middle of his own last 8 weeks, never another trader's. The card's words
 are typed from the D9 request on the ticket (comment 18626, signed by rikk in 18627), not read
 back from the module. The fixture's figures below are worked by hand from the gate.
@@ -37,7 +41,7 @@ CARD = 'id="week-card-title"'  # the card's heading
 YOUR_WEEK = "Your week ›"  # Home's way to the week since the card left Home (comment 18927)
 DETRACTOR_ROW = "Largest detractor"
 
-# --- a hand-worked history: weeks start on Monday, a trade counts in the week it closed ---
+# --- a hand-worked history: weeks start on Monday, a same-day trade counts in its week ---
 # week of 02 Feb: +100, -50          -> 2 trades, +50
 # week of 09 Feb: none               -> 0 trades, 0
 # week of 16 Feb: +200, +100, -100   -> 3 trades, +200
@@ -46,8 +50,11 @@ DETRACTOR_ROW = "Largest detractor"
 # week of 09 Mar: -40, -60           -> 2 trades, -100
 # week of 16 Mar (the week closed):  +500, -100, -50 -> 3 trades, +350, 1 made money
 # week of 23 Mar (the week now open): +999, never counted on a card for 16 Mar
-# Usual trades = lower middle of [0, 1, 2, 2, 3, 4] = 2.
-# Usual result = middle of [-300, -100, 0, 50, 130, 200] = (0 + 50) / 2 = 25.
+# The earlier weeks with trades are 09 Mar, 02 Mar, 23 Feb, 16 Feb, 02 Feb (09 Feb is skipped).
+# Usual trades = lower middle of [1, 2, 2, 3, 4] = 2.
+# Usual result = middle of [-300, -100, 50, 130, 200] = 50.
+# Usual made money = lower middle of [0, 0, 1, 2, 3] = 1 (09 Mar 0, 02 Mar 3, 23 Feb 0,
+# 16 Feb 2, 02 Feb 1).
 HISTORY = [
     trip("w1", "2026-02-02", "09:20", "09:40", 100),
     trip("w2", "2026-02-04", "10:00", "10:30", -50),
@@ -80,8 +87,9 @@ def test_the_week_just_closed_beside_his_usual_week_worked_by_hand():
     assert card.net == D("350")
     assert card.made_money == 1
     assert card.usual_trades == 2
-    assert card.usual_net == D("25")
-    assert card.earlier_weeks == 6
+    assert card.usual_net == D("50")
+    assert getattr(card, "usual_made", None) == 1
+    assert card.earlier_weeks == 5
 
 
 def test_on_a_weekend_the_week_just_closed_is_the_one_that_ended_on_friday():
@@ -91,27 +99,30 @@ def test_on_a_weekend_the_week_just_closed_is_the_one_that_ended_on_friday():
 
 
 def test_fewer_than_4_earlier_weeks_shows_no_usual_week():
-    card = _card(date(2026, 2, 23))  # the week of 16 Feb, two earlier weeks
-    assert card.earlier_weeks == 2
+    card = _card(date(2026, 2, 23))  # the week of 16 Feb, one earlier week with trades
+    assert card.earlier_weeks == 1
     assert card.usual_trades is None and card.usual_net is None
 
 
-def test_a_week_with_no_trades_inside_his_record_says_so():
-    card = _card(date(2026, 2, 16))  # the week of 09 Feb: he traded before and after
-    assert card is not None and card.trades == 0 and card.net == 0
+def test_a_week_with_no_trades_is_never_the_week_shown():
+    card = _card(date(2026, 2, 16))  # the week of 09 Feb has no trades: 02 Feb is the latest
+    assert card.monday == date(2026, 2, 2) and card.trades == 2 and card.net == D("50")
 
 
-def test_no_card_when_his_record_does_not_reach_the_week():
+def test_a_record_that_ends_earlier_shows_its_own_last_week():
     old = [t for t in HISTORY if t.trading_day < "2026-03-13"]
-    assert _card(date(2026, 3, 23), old) is None  # last trade 12 Mar; the week is 16 Mar
+    card = _card(date(2026, 3, 23), old)
+    assert card is not None and card.monday == date(2026, 3, 9)  # last trade 12 Mar
     assert W.build([], date(2026, 3, 23)) is None
 
 
 def test_every_figure_opens_the_trades_behind_it():
     card = _card(date(2026, 3, 23))
-    assert card.trades_href == "/mirror/fact/risk/trades?week=2026-03-16"
+    assert card.trades_href == "/mirror/fact/risk/trades?week=2026-03-16&same_day=yes"
     assert card.net_href == card.trades_href
-    assert card.made_money_href == "/mirror/fact/risk/trades?week=2026-03-16&result=winners"
+    assert card.made_money_href == (
+        "/mirror/fact/risk/trades?week=2026-03-16&same_day=yes&result=winners"
+    )
 
 
 def test_the_week_filter_picks_the_trades_closed_in_that_week_only():
@@ -192,7 +203,7 @@ def test_the_card_draws_in_the_signed_words(client, engine):
     for label in ROWS:
         assert label in said
     assert HIDE in said
-    assert f"/mirror/fact/risk/trades?week={monday.isoformat()}" in html
+    assert f"/mirror/fact/risk/trades?week={monday.isoformat()}&amp;same_day=yes" in html
     assert "week-card" in html
 
 
