@@ -1,0 +1,720 @@
+_against.html: Figure(against.beyond, "rupees")|rupees(signed=false)
+_against.html: Figure(against.count, unit_noun())|count
+_against.html: Figure(against.held_past_day, unit_noun())|count
+_against.html: Figure(against.same_day, unit_noun())|count
+_against.html: Figure(pts, "points")|price
+_calendar.html: Figure(c.expiry|length - 1, "more underlyings")|count
+_calendar.html: Figure(c.net, "rupees")|rupees
+_calendar.html: Figure(c.trades, unit_noun())|count
+_calendar.html: Figure(cal.cut[1], "months")|count
+_calendar.html: Figure(m.net, "rupees")|rupees
+_calendar.html: Figure(m.trades, unit_noun())|count
+_capital_shares.html: Figure(shares.fall.amount, "rupees")|rupees(signed=false)
+_capital_shares.html: Figure(shares.fall_percent, "percent", of="your capital")|count
+_capital_shares.html: Figure(shares.premium, "rupees")|rupees(signed=false)
+_capital_shares.html: Figure(shares.premium_percent, "percent", of="your capital")|count
+_capital_shares.html: Figure(shares.worst_day.net, "rupees")|rupees
+_capital_shares.html: Figure(shares.worst_day_percent, "percent", of="your capital")|count
+_challenge_status.html: Figure(p.broken, "days")|count
+_challenge_status.html: Figure(p.so_far, "days")|count
+_components.html: Figure(amount, "rupees")|rupees(signed=false)
+_components.html: Figure(fill.qty, "units")|count
+_components.html: Figure(fill.row, "rows")|count
+_components.html: Figure(group.net, "rupees")|rupees
+_components.html: Figure(group.trade_count, unit_noun())|count
+_components.html: Figure(have, unit_noun())|count
+_components.html: Figure(held.count, "positions", opens=href)|count
+_components.html: Figure(leg.entry_price, "rupees")|price
+_components.html: Figure(leg.exit_price, "rupees")|price
+_components.html: Figure(leg.net, "rupees")|rupees_on_a_trade
+_components.html: Figure(leg.qty, "units")|count
+_components.html: Figure(n, "checks")|count
+_components.html: Figure(n, "days")|count
+_components.html: Figure(need, unit_noun())|count
+_components.html: Figure(share.trading_day_count, "days")|count
+_components.html: Figure(t.entry_price, "rupees")|price
+_components.html: Figure(t.exit_price, "rupees")|price
+_components.html: Figure(t.held_seconds, "seconds")|hold
+_components.html: Figure(t.net, "rupees")|rupees_on_a_trade
+_components.html: Figure(t.paid, "rupees")|rupees(signed=false)
+_components.html: Figure(t.qty, "units")|count
+_components.html: Figure(t.result_percent, "percent")|signed_percent
+_components.html: Figure(value, "rupees")|rupees(signed=signed, exact=exact)
+_day_trades_table.html: Figure(day_trades.minimum, "days")|count
+_day_trades_table.html: Figure(t.days, "days")|count
+_day_trades_table.html: Figure(t.rate, "percent")|out_of_a_hundred
+_day_trades_table.html: Figure(t.trades, unit_noun())|count
+_journal_trade.html: Figure(n, "points")|price
+_journal_trade.html: Figure(n|int, "points")|count
+_journal_trade.html: Figure(t.held_seconds, "seconds")|hold
+_journal_trade.html: Figure(t.lots, "lots")|count
+_journal_trade.html: Figure(t.qty, "units")|count
+_journal_trade.html: Figure(t.units, "units")|count
+_loss_sizes.html: Figure(sizes.biggest, "rupees")|rupees(signed=false)
+_loss_sizes.html: Figure(sizes.half, "rupees")|rupees(signed=false)
+_loss_sizes.html: Figure(sizes.nine_tenths, "rupees")|rupees(signed=false)
+_loss_sizes.html: Figure(sizes.one_in_twenty, "rupees")|rupees(signed=false)
+_loss_sizes.html: Figure(sizes.three_quarters, "rupees")|rupees(signed=false)
+_numbers_table.html: Figure(r.net, "rupees")|rupees
+_numbers_table.html: Figure(r.rate, "percent")|out_of_a_hundred
+_numbers_table.html: Figure(r.trades, unit_noun())|count
+_opening_numbers.html: Figure(first_half_hour.left_out, unit_noun())|count
+_overnight_numbers.html: Figure(overnight.held, "positions")|count
+_overnight_numbers.html: Figure(overnight.longest, "days")|count
+_overnight_numbers.html: Figure(overnight.whole, "positions")|count
+_public_count.html: Figure(read, "tradebooks")|count
+_rule_card.html: Figure(a.made_money, unit_noun(), opens=href)|count
+_rule_card.html: Figure(a.n, unit_noun())|count
+_rule_card.html: Figure(a.n, unit_noun(), opens=href)|count
+_rule_card.html: Figure(a.net, "rupees", opens=href)|rupees
+_rule_card.html: Figure(c.trades|length, unit_noun())|count
+_rule_card.html: Figure(card.kept_days, "days", opens="/rules/trades?rule=" ~ card.rule.id ~ "&which=kept" if card.kept_days else none)|count
+_rule_card.html: Figure(card.marks|length, "days")|count
+_rule_card.html: Figure(card.traded_days, "days")|count
+_rule_card.html: Figure(v.ask.broken, "days")|count
+_rule_card.html: Figure(v.ask.of, "days")|count
+_rule_words.html: Figure(c.kept, unit_noun())|count
+_rule_words.html: Figure(c.trades|length, unit_noun())|count
+_rule_words.html: Figure(verdict_at, unit_noun())|count
+_rules_line.html: Figure(l.rows|length, "rules")|count
+_rules_line.html: Figure(l.trades, unit_noun())|count
+_rules_line.html: Figure(r.trade_no, "trade")|count
+_said_after.html: Figure(block.answered, unit_noun())|count
+_said_after.html: Figure(block.of, unit_noun())|count
+_said_after.html: Figure(r.level, unit_noun())|count
+_said_after.html: Figure(r.losses, "losses")|count
+_said_after.html: Figure(r.rate, "percent")|out_of_a_hundred
+_said_after.html: Figure(r.trades, unit_noun())|count
+_set_aside_kinds.html: Figure(set_aside.own_lines, "rows")|count
+_set_aside_kinds.html: Figure(set_aside.repeats, "rows")|count
+_set_aside_kinds.html: Figure(set_aside.unread, "rows")|count
+_verdict.html: Figure(s.held_days, "days")|count
+_verdict.html: Figure(size, "rupees")|rupees(signed=false)
+_week_card.html: Figure(week.made_money, unit_noun())|count
+_week_card.html: Figure(week.net, "rupees")|rupees
+_week_card.html: Figure(week.trades, unit_noun())|count
+_week_card.html: Figure(week.usual_net, "rupees")|rupees
+_week_card.html: Figure(week.usual_trades, unit_noun())|count
+_when_grid.html: Figure(c.net, "rupees")|rupees
+_when_grid.html: Figure(c.trades, unit_noun())|count
+_when_grid.html: Figure(w.left_out, unit_noun())|count
+_worst_books.html: Figure(d.net, "rupees")|rupees
+_worst_books.html: Figure(wb.all_lost, "days")|count
+_worst_books.html: Figure(wb.count, "worst days")|count
+account.html: " and " ~ Figure(change.days_more, "days")|count ~ " more" if change.days_more
+account.html: Figure(change.days|length, "days")|count
+account.html: Figure(change.rows_size, "rows")|count
+account.html: Figure(imp.rows_in, "rows")|count
+account.html: Figure(imp.trips_reconstructed, unit_noun())|count
+account/_hero.html: Figure(r.days, "trading days")|count
+account/_hero.html: Figure(r.trades, unit_noun())|count
+admin.html: Figure(h.count, "times")|count
+admin.html: Figure(n, "times")|count
+admin.html: admin_views.count|count
+admin.html: cards.said_wrong_demo|count
+admin.html: cards.said_wrong|count
+admin.html: fact.demo_readers|count
+admin.html: fact.real_readers|count
+admin.html: health.server_errors|count
+admin.html: health.upload.daily_cap|count
+admin.html: line.all_time|count
+admin.html: line.count|count
+admin.html: line.last_7_days|count
+admin.html: market.waiting|count
+admin.html: quiet.consent_declines|count
+admin.html: quiet.deletions|count
+admin.html: quiet.wtp.maybe|count
+admin.html: quiet.wtp.no|count
+admin.html: quiet.wtp.yes|count
+admin.html: quiet.wtp_asked|count
+admin.html: told.days_wrong|count
+admin.html: told.waiting|count
+admin.html: told.wtp_noted|count
+admin.html: w.met|count
+admin.html: w.notes|count
+admin.html: w.traders|count
+all_brokers.html: Figure(b.trades, unit_noun())|count
+all_brokers.html: Figure(d.trips, unit_noun())|count
+all_brokers.html: Figure(one.trades, unit_noun())|count
+all_brokers.html: Figure(review.held, unit_noun())|count
+all_brokers.html: Figure(review.trades, unit_noun())|count
+budget.html: Figure(c.after_the_line, "rupees", opens=day_limit_opens.after)|rupees
+budget.html: Figure(c.days_counted, "days")|count
+budget.html: Figure(c.ended_at, "rupees", opens=day_limit_opens.days)|rupees
+budget.html: Figure(c.past, "days", opens=day_limit_opens.days)|count|tap_target
+budget.html: Figure(d.capital_amount, "rupees")|rupees(signed=false)
+budget.html: Figure(d.value, "rupees")|rupees(signed=false)
+calculating.html: Figure(imp.rows_in, "rows")|count
+calculating.html: Figure(imp.rows_parsed, "rows")|count
+calculating.html: Figure(imp.trips_reconstructed, unit_noun())|count
+challenge.html: Figure(s.kept, "days")|count
+challenge.html: Figure(s.so_far, "days")|count
+challenge_trades.html: Figure(p.broken, "days")|count
+challenge_trades.html: Figure(p.kept, "days")|count
+challenge_trades.html: Figure(p.so_far, "days")|count
+challenge_trades.html: Figure(total, unit_noun())|count
+charges.html: Figure(pick, "rupees")|rupees(signed=false)
+connect/_frame.html: Figure(f.steps|length, "steps")|count
+eligibility.html: Figure(days, "days")|count
+eligibility.html: Figure(n, "checks")|count
+eligibility.html: Figure(result.enough|length, "checks")|count
+eligibility.html: Figure(result.short|length, "checks")|count
+eligibility.html: Figure(result.total, "checks")|count
+eligibility.html: Figure(result.undetermined|length, "checks")|count
+eligibility.html: Figure(result.waiting|length, "checks")|count
+eligibility.html: Figure(trips, unit_noun())|count
+guess.html: Figure(checkable[0], "checks")|count
+guess.html: Figure(checkable[1], "checks")|count
+home/_account_progress.html: Figure(c.fig[0], c.fig[1])|hold
+home/_account_progress.html: Figure(c.fig[0], unit_noun())|count
+home/_account_progress.html: Figure(s.net, "rupees")|rupees
+home/_account_progress.html: Figure(tid.untimed, "contract-days")|count
+home/_focus.html: Figure(focus.after_n, unit_noun())|count
+home/_focus.html: Figure(focus.after_net, "rupees")|rupees
+home/_focus.html: Figure(focus.kept, "days")|count
+home/_focus.html: Figure(focus.of, "days")|count
+home/_focus.html: Figure(o.top, "lots")|count
+home/_focus.html: Figure(o.top_rate, "percent")|out_of_a_hundred
+home/_focus.html: Figure(o.usual_rate, "percent")|out_of_a_hundred
+home/_focus.html: Figure(o.value, "rupees")|rupees
+home/_found.html: Figure(f.m, "pages")|count
+home/_found.html: Figure(f.months, "months")|count
+home/_found.html: Figure(f.n, "things")|count
+home/_found.html: Figure(q.count, unit_noun())|count
+home/_numbers.html: Figure(f.value, "losses")|count
+home/_numbers.html: Figure(f.value, "seconds")|hold
+home/_numbers.html: Figure(f.value, f.noun or unit_noun())|count
+home/_process.html: Figure(side.trades, unit_noun())|count
+home/_process.html: Figure(side.value, "months")|count
+home/_process.html: Figure(side.value, "percent")|out_of_a_hundred
+home/_process.html: Figure(side.value, "rupees")|rupees
+home/_recently.html: Figure(L.day[0], unit_noun())|count
+home/_recently.html: Figure(L.day[1], unit_noun())|count
+home/_recently.html: Figure(L.net, "rupees")|rupees
+home/_recently.html: Figure(L.per[0], "rupees")|rupees
+home/_recently.html: Figure(L.per[1], "rupees")|rupees
+home/_recently.html: Figure(L.rate[0], "percent")|out_of_a_hundred
+home/_recently.html: Figure(L.rate[1], "percent")|out_of_a_hundred
+home/_recently.html: Figure(L.trades, unit_noun())|count
+home/_weekday.html: Figure(r.net, "rupees")|rupees
+home/_weekday.html: Figure(r.trades, unit_noun())|count
+home/_working.html: Figure(c.net, "rupees")|rupees
+home/_working.html: Figure(n.figure, "rupees")|rupees
+import_review.html: Figure(changed_days[3:]|length, "days")|count
+import_review.html: Figure(changed_days|length, "days")|count
+import_review.html: Figure(day.rows_after, "rows")|count
+import_review.html: Figure(day.rows_before, "rows")|count
+import_review.html: Figure(days|length, "days")|count
+import_review.html: Figure(groups|length, "groups")|count
+import_review.html: Figure(groups|length, unit_noun())|count
+import_review.html: Figure(imp.trips_reconstructed, unit_noun())|count
+import_review.html: Figure(n, many)|count
+import_review.html: Figure(rejected|length, "rows")|count
+import_review.html: Figure(rows_confirmed, "rows")|count
+import_review.html: Figure(rows|length, "rows")|count
+import_review.html: Figure(trades_before, unit_noun())|count
+journal.html: Figure(-usual.median, "rupees")|rupees(signed=false)
+journal.html: Figure(-usual.this_day, "rupees")|rupees(signed=false)
+journal.html: Figure(d.before, "lots")|count
+journal.html: Figure(d.lots, "lots")|count
+journal.html: Figure(d.seconds, "seconds")|hold
+journal.html: Figure(loop.length, "moments")|count
+journal.html: Figure(moment.after, trades_word)|count
+journal.html: Figure(rest_rows|length, unit_noun())|count
+journal.html: Figure(usual.days, "days")|count
+journal_day.html: Figure(added, "answers")|count
+journal_day.html: Figure(bars.days, "days")|count
+journal_day.html: Figure(bars.this, "rupees")|rupees
+journal_day.html: Figure(bars.usual, "rupees")|rupees
+journal_day.html: Figure(before.n, "points")|price
+journal_day.html: Figure(before.n_int, "points")|count
+journal_day.html: Figure(counts.fast, "times")|count
+journal_day.html: Figure(counts.larger, "times")|count
+journal_day.html: Figure(counts.other_way, "times")|count
+journal_day.html: Figure(counts.quick, "times")|count
+journal_day.html: Figure(current, "taps")|count
+journal_day.html: Figure(day_net, "rupees")|rupees
+journal_day.html: Figure(g.before, "lots")|count
+journal_day.html: Figure(g.lots, "lots")|count
+journal_day.html: Figure(g.minutes, "minutes")|count
+journal_day.html: Figure(n_all, unit_noun(n_all))|count
+journal_day.html: Figure(n_steps, "taps")|count
+journal_day.html: Figure(n_trades, unit_noun(n_trades))|count
+journal_day.html: Figure(row.net, "rupees")|rupees
+journal_day.html: Figure(split.after_n, unit_noun(split.after_n))|count
+journal_day.html: Figure(split.after_net, "rupees")|rupees
+journal_day.html: Figure(split.before_n, unit_noun(split.before_n))|count
+journal_day.html: Figure(split.before_net, "rupees")|rupees
+journal_day.html: Figure(step_at, "taps")|count
+journal_day.html: Figure(t.held_seconds, "seconds")|hold
+journal_day.html: Figure(t.lots, "lots")|count
+journal_day.html: Figure(t.qty, "units")|count
+journal_day.html: Figure(t.units, "units")|count
+journal_day.html: Figure(taps_left, "taps")|count
+journal_day.html: Figure(tracker.need, "answers")|count
+journal_day.html: Figure(tracker.share, unit_noun())|count
+journal_day.html: Figure(won, unit_noun(won))|count
+journal_relive.html: Figure(1, unit_noun(1))|count
+journal_relive.html: Figure(old_after, "days")|count
+journal_relive.html: Figure(step.last.close, "points")|count
+journal_relive.html: Figure(step.last.high, "points")|count
+journal_relive.html: Figure(step.last.low, "points")|count
+journal_relive.html: Figure(step.last.open, "points")|count
+journal_relive.html: Figure(window, "bars")|count
+journals.html: Figure(T.plan.now, "per 100")|count
+journals.html: Figure(T.remembered.now, "per 100")|count
+journals.html: Figure(d.date, "day of the month")|count
+journals.html: Figure(d.net, "rupees")|rupees
+journals.html: Figure(looked_worth, "days")|count
+journals.html: Figure(n, noun)|count
+journals.html: Figure(r.before, "percent")|count
+journals.html: Figure(r.lately, "percent")|count
+journals.html: Figure(r.net, "rupees")|rupees
+journals.html: Figure(r.share, "percent")|count
+journals.html: Figure(side.trades, unit_noun())|count
+journals.html: Figure(t.held_seconds, "seconds")|hold
+journals.html: Figure(tonight.n, "questions")|count
+journals.html: Figure(tonight.of, "questions")|count
+journals.html: Figure(unlock.answered, "answers")|count
+journals.html: Figure(unlock.of, "answers")|count
+journals.html: Figure(worth_rows|length, "days")|count
+layout.html: Figure(record_unit.days, "days")|count
+numbers.html: Figure(held.count, "positions")|count
+numbers.html: Figure(held.net, "rupees")|rupees
+numbers.html: Figure(minimum, unit_noun())|count
+numbers.html: Figure(no_expiry, unit_noun())|count
+numbers.html: Figure(tiles.best_day.value, "rupees", opens=tiles.best_day.href)|rupees
+numbers.html: Figure(tiles.loser.count, "losers")|count
+numbers.html: Figure(tiles.loser.value, "rupees", opens=tiles.loser.href)|rupees
+numbers.html: Figure(tiles.months.made, "months", opens=tiles.months.href)|count
+numbers.html: Figure(tiles.months.of, "months")|count
+numbers.html: Figure(tiles.per_day.most, unit_noun(), opens=tiles.per_day.href)|count
+numbers.html: Figure(tiles.winner.count, "winners")|count
+numbers.html: Figure(tiles.winner.value, "rupees", opens=tiles.winner.href)|rupees
+numbers.html: Figure(tiles.worst_day.value, "rupees", opens=tiles.worst_day.href)|rupees
+numbers.html: Figure(trades, unit_noun())|count
+process.html: Figure(trades, unit_noun())|count
+replay.html: Figure(cards, "cards")|count
+replay.html: Figure(horizon, "minutes")|count
+replay.html: Figure(old_after, "days")|count
+replay.html: Figure(window, "minutes")|count
+replay_card.html: Figure(card.number, "card")|count
+replay_card.html: Figure(cards, "cards")|count
+replay_card.html: Figure(window, "minutes")|count
+replay_closed.html: Figure(old_after, "days")|count
+replay_reveal.html: Figure(card.number, "card")|count
+replay_reveal.html: Figure(cards, "cards")|count
+replay_reveal.html: Figure(horizon, "minutes")|count
+replay_score.html: Figure(score.band[0], "calls")|count
+replay_score.html: Figure(score.band[1], "calls")|count
+replay_score.html: Figure(score.calls, "calls")|count
+replay_score.html: Figure(score.right, "calls")|count
+replay_score.html: Figure(score.took, "cards")|count
+reveal.html: Figure(c.came, "days")|count
+reveal.html: Figure(c.of, "days")|count
+reveal.html: Figure(five_days.first_lost_days, "days")|count
+reveal.html: Figure(five_days.lost_after_first, "rupees")|rupees(signed=false)
+reveal.html: Figure(five_days.past_nine, "days")|count
+reveal.html: Figure(five_days.story.down, "rupees")|rupees(signed=false)
+reveal.html: Figure(five_days.story.first_size, "rupees")|rupees(signed=false)
+reveal.html: Figure(five_days.story.later, unit_noun())|count
+reveal.html: Figure(row.trades, unit_noun())|count
+reveal.html: Figure(share.other_days_count, "days")|count
+reveal.html: Figure(worst_days.sum, "rupees")|rupees
+reveal.html: Figure(worst_days.sum, 'rupees')|rupees
+rules/_day.html: Figure(row.governed, unit_noun())|count
+rules/_day.html: Figure(row.kept, unit_noun())|count
+rules/_day.html: Figure(row.trade_no, "trade")|count
+rules/_day.html: Figure(t.n, "trade")|count
+rules/_day.html: Figure(t.net, "rupees")|rupees
+rules/_hero.html: Figure(o.top, "lots")|count
+rules/_hero.html: Figure(o.top_rate, "percent")|out_of_a_hundred
+rules/_hero.html: Figure(o.usual_rate, "percent")|out_of_a_hundred
+rules/_hero.html: Figure(o.value, "rupees")|rupees
+rules/_notes.html: Figure(notes.met, "notes")|count
+rules/_notes.html: Figure(notes.noted, "notes")|count
+rules/_pay.html: Figure(pay.each_at, unit_noun())|count
+rules/_pay.html: Figure(pay.gap, "rupees")|rupees(signed=false)
+rules/_pay.html: Figure(s.each, "rupees", opens=s.href)|rupees
+rules/_pay.html: Figure(s.total, "rupees", opens=s.href)|rupees
+rules/_pay.html: Figure(s.trades, unit_noun(), opens=s.href)|count
+rules/_your_rules.html: Figure(c.kept, "days")|count
+rules/_your_rules.html: Figure(c.traded, "days")|count
+rules_adherence.html: Figure(100, unit_noun())|count
+rules_adherence.html: Figure(d.adherence, unit_noun(), opens=governed_href)|count
+rules_adherence.html: Figure(d.breach_pnl, "rupees", opens="#broke")|rupees
+rules_adherence.html: Figure(d.broke, unit_noun())|count
+rules_adherence.html: Figure(d.governed, unit_noun(), opens=governed_href)|count
+rules_adherence.html: Figure(d.kept, unit_noun(), opens="#kept" if d.kept else none)|count
+rules_adherence.html: Figure(g.net, "rupees")|rupees
+rules_adherence.html: Figure(minimum, unit_noun())|count
+rules_click.html: Figure(noted.trades, unit_noun())|count
+rules_click.html: Figure(noted.won, unit_noun())|count
+rules_trades.html: Figure(row.net, "rupees")|rupees
+rules_trades.html: Figure(total, "rupees")|rupees
+rules_trades.html: Figure(trades|length, unit_noun())|count
+scope/_after_loss_how.html: Figure(f.left_out, unit_noun())|count
+scope/_after_loss_how.html: Figure(f.no_direction, unit_noun())|count
+scope/_after_loss_how.html: Figure(f.scratch, unit_noun())|count
+scope/_after_loss_how.html: Figure(tl.comparison, unit_noun())|count
+scope/_after_loss_how.html: Figure(tl.condition, unit_noun())|count
+scope/_after_loss_how.html: Figure(tl.population, unit_noun())|count
+scope/_books_chart.html: Figure(books_chart.instrument_count, "instruments")|count
+scope/_busiest_story.html: Figure(st.book_trades, unit_noun())|count
+scope/_busiest_story.html: Figure(st.held_past_day, unit_noun())|count
+scope/_busiest_story.html: Figure(st.lots, "lots")|count
+scope/_busiest_story.html: Figure(st.lots_high, "lots")|count
+scope/_busiest_story.html: Figure(st.lots_low, "lots")|count
+scope/_busiest_story.html: Figure(st.switches, "switches")|count
+scope/_busiest_story.html: Figure(st.trades, unit_noun())|count
+scope/_calculated_notes.html: Figure(calc.exercise_left_out, "options")|count
+scope/_calculated_notes.html: Figure(n, unit_noun())|count
+scope/_calculated_total.html: Figure(calc.total, "rupees")|rupees(signed=false)
+scope/_charges_line.html: Figure(charges.charges, "rupees")|rupees(signed=false)
+scope/_charges_line.html: Figure(charges.covered_days, "days")|count
+scope/_charges_line.html: Figure(charges.gross, "rupees")|rupees
+scope/_charges_line.html: Figure(charges.net, "rupees")|rupees
+scope/_charges_line.html: Figure(charges.trading_days, "days")|count
+scope/_charges_line.html: Figure(charges.unmatched_days, "days")|count
+scope/_charges_tap.html: Figure(calc.before, "rupees")|rupees
+scope/_clock_book.html: Figure(c.largest.trips, unit_noun())|count
+scope/_clock_book.html: Figure(c.other.trips, unit_noun())|count
+scope/_clock_book.html: Figure(c.trades, unit_noun())|count
+scope/_clock_book.html: Figure(hour.net, "rupees")|rupees
+scope/_clock_book.html: Figure(hour.per_trade, "rupees")|rupees
+scope/_clock_book.html: Figure(hour.trades, unit_noun())|count
+scope/_clock_book.html: Figure(hour.win_rate, "percent")|out_of_a_hundred
+scope/_daychart.html: Figure(path.closed_later, unit_noun())|count
+scope/_daychart.html: Figure(same_day_net, "rupees")|rupees
+scope/_days_by_result.html: Figure(b.days|length, "days")|count
+scope/_days_by_result.html: Figure(dbr.flat, "days")|count
+scope/_days_by_result.html: Figure(dbr.green, "days")|count
+scope/_days_by_result.html: Figure(dbr.red, "days")|count
+scope/_filter_bar.html: Figure(b.trades, unit_noun())|count
+scope/_hub_answer.html: Figure(a.after_two, unit_noun())|count
+scope/_hub_answer.html: Figure(a.even.percent, "percent")|out_of_a_hundred_beside(a.strike.rate_percent)
+scope/_hub_answer.html: Figure(a.other_count, "days")|count
+scope/_hub_answer.html: Figure(a.past.count, unit_noun())|count
+scope/_hub_answer.html: Figure(a.share.trading_day_count, "days")|count
+scope/_hub_answer.html: Figure(a.story.trades, unit_noun())|count
+scope/_hub_answer.html: Figure(a.strike.rate_percent, "percent")|out_of_a_hundred_beside(a.even.percent)
+scope/_hub_answer.html: Figure(a.uncapped, unit_noun())|count
+scope/_lineage.html: Figure(imp.rows_in, "rows")|count
+scope/_market_chart.html: Figure(chart.day.close, "points")|count
+scope/_market_chart.html: Figure(chart.day.high, "points")|count
+scope/_market_chart.html: Figure(chart.day.low, "points")|count
+scope/_market_chart.html: Figure(chart.day.open, "points")|count
+scope/_market_chart.html: Figure(chart.unmarked, unit_noun())|count
+scope/_market_chart.html: Figure(row.against, "points")|count
+scope/_market_chart.html: Figure(row.number, unit_noun(1))|count
+scope/_market_chart.html: Figure(row.result, "rupees")|rupees
+scope/_market_chart.html: Figure(row.took, "points")|count
+scope/_market_chart.html: Figure(row.way, "points")|count
+scope/_math.html: Figure(row.trades, unit_noun())|count
+scope/_math_lines.html: Figure(b.above, "rupees")|rupees(signed=false)
+scope/_math_lines.html: Figure(b.count, unit_noun())|count
+scope/_math_lines.html: Figure(b.median_lots, "lots")|count
+scope/_math_lines.html: Figure(b.median_seconds, "seconds")|minutes
+scope/_math_lines.html: Figure(b.others_median_lots, "lots")|count
+scope/_math_lines.html: Figure(b.others_median_seconds, "seconds")|minutes
+scope/_math_lines.html: Figure(b.trades_percent, "percent")|out_of_a_hundred
+scope/_math_lines.html: Figure(q.losers_percent, "percent")|out_of_a_hundred
+scope/_math_lines.html: Figure(q.winners_percent, "percent")|out_of_a_hundred
+scope/_money_headline.html: Figure(f.found.best_net, "rupees")|rupees
+scope/_money_headline.html: Figure(f.found.same_day_count, unit_noun())|count
+scope/_money_headline.html: Figure(f.found.worst_net, "rupees")|rupees
+scope/_money_per_trade.html: Figure(e.before, "rupees", opens=e.href)|rupees
+scope/_money_per_trade.html: Figure(e.charges, "rupees", opens=e.href)|rupees(signed=false)
+scope/_next_day_table.html: Figure(r.days, "days")|count
+scope/_next_day_table.html: Figure(r.lots, "lots")|lots
+scope/_next_day_table.html: Figure(r.rate, "percent")|out_of_a_hundred
+scope/_next_day_table.html: Figure(r.trades, unit_noun())|count
+scope/_opening.html: Figure(days.busiest_trips, unit_noun())|count
+scope/_opening.html: Figure(f.post_loss_needs.comparison, unit_noun())|count
+scope/_opening.html: Figure(f.post_loss_needs.condition, unit_noun())|count
+scope/_opening.html: Figure(f.size_needs.loss, unit_noun())|count
+scope/_opening.html: Figure(f.size_needs.win, unit_noun())|count
+scope/_opening.html: Figure(gap.loser, "rupees")|rupees(signed=false)
+scope/_opening.html: Figure(gap.more, "winners")|count
+scope/_opening.html: Figure(gap.winner, "rupees")|rupees(signed=false)
+scope/_opening.html: Figure(loss.mean, "lots")|lots
+scope/_opening.html: Figure(loss.trades, unit_noun())|count
+scope/_opening.html: Figure(win.mean, "lots")|lots
+scope/_opening.html: Figure(win.trades, unit_noun())|count
+scope/_past_number.html: Figure(p.before_number, unit_noun())|count
+scope/_past_number.html: Figure(p.count, unit_noun())|count
+scope/_past_number.html: Figure(p.held_past_day, unit_noun())|count
+scope/_past_number.html: Figure(p.measured, unit_noun())|count
+scope/_peak_fall.html: Figure(pf.fall.days_below, "trading days")|count
+scope/_refused.html: Figure(imp.trips_refused, unit_noun())|count
+scope/_risk_read.html: Figure(read.paid, "rupees")|rupees(signed=false)
+scope/_risk_table.html: Figure(facts.risk.nothing, unit_noun())|count
+scope/_risk_table.html: Figure(facts.risk.structure, unit_noun())|count
+scope/_risk_table.html: Figure(facts.risk.uncapped, unit_noun())|count
+scope/_risk_table.html: Figure(risk.counts[sources.DECLARED_BUDGET], unit_noun())|count
+scope/_risk_table.html: Figure(risk.counts[sources.DEFINED_STOP], unit_noun())|count
+scope/_risk_table.html: Figure(risk.counts[sources.PREMIUM_PAID], unit_noun())|count
+scope/_start_here.html: Figure(best.per_trade, "rupees", opens=best.href)|rupees
+scope/_start_here.html: Figure(busy.per_trade, "rupees", opens=busy.href)|rupees
+scope/_start_here.html: Figure(h.losers, "minutes", opens=h.losers_href)|minutes
+scope/_start_here.html: Figure(h.winners, "minutes", opens=h.winners_href)|minutes
+scope/_start_here.html: Figure(hi.per_trade, "rupees", opens=hi.href)|rupees
+scope/_start_here.html: Figure(lo.per_trade, "rupees", opens=lo.href)|rupees
+scope/_start_here.html: Figure(s.was, "rupees")|rupees
+scope/_story_lines.html: Figure(story.back_in.of, "times")|count
+scope/_story_lines.html: Figure(story.back_in.within, "times")|count
+scope/cards/_state.html: Figure(f.trade_count, unit_noun())|count
+scope/cards/_state.html: Figure(f.uncapped_trades, unit_noun())|count
+scope/cards/after-close.html: Figure(30, "minutes")|count
+scope/cards/after-close.html: Figure(f.view.came_back, unit_noun())|count
+scope/cards/after-close.html: Figure(f.view.losers, unit_noun())|count
+scope/cards/after.html: Figure(30, "minutes")|count
+scope/cards/busiest.html: Figure(days.busiest_trips, unit_noun())|count
+scope/cards/charges.html: Figure(f.left_out, unit_noun())|count
+scope/cards/clock.html: Figure(c.largest.net, "rupees")|rupees
+scope/cards/clock.html: Figure(f.held.count, "positions")|count
+scope/cards/down.html: Figure(after_lots.mean, "lots")|lots if after_lots.mean is not none else "—"
+scope/cards/down.html: Figure(after_strike.rate_percent, "percent")|out_of_a_hundred
+scope/cards/down.html: Figure(days_with_the_condition, "days")|count
+scope/cards/down.html: Figure(rest_lots.mean, "lots")|lots if rest_lots.mean is not none else "—"
+scope/cards/down.html: Figure(rest_strike.rate_percent, "percent")|out_of_a_hundred
+scope/cards/down.html: Figure(same_day_days, "days")|count
+scope/cards/down.html: Figure(two_losses.comparison, unit_noun())|count
+scope/cards/down.html: Figure(two_losses.condition, unit_noun())|count
+scope/cards/down.html: Figure(two_losses.outside, unit_noun())|count
+scope/cards/down.html: Figure(two_losses.population, unit_noun())|count
+scope/cards/held.html: Figure(f.losers_seconds, "seconds")|hold
+scope/cards/held.html: Figure(f.winners_seconds, "seconds")|hold
+scope/cards/hidden.html: Figure(f.lead.first, "rupees")|rupees_on_a_trade
+scope/cards/hidden.html: Figure(f.lead.second, "rupees")|rupees_on_a_trade
+scope/cards/math.html: Figure(break_even.average_loser, "rupees")|rupees(signed=false)
+scope/cards/math.html: Figure(break_even.average_winner, "rupees")|rupees(signed=false)
+scope/cards/math.html: Figure(break_even.percent, "percent")|out_of_a_hundred_beside(strike.rate_percent)
+scope/cards/math.html: Figure(f.held.count, "positions")|count
+scope/cards/math.html: Figure(holding.losers_median_seconds, "seconds")|minutes
+scope/cards/math.html: Figure(holding.winners_median_seconds, "seconds")|minutes
+scope/cards/math.html: Figure(row.break_even_percent, "percent")|out_of_a_hundred_beside(row.win_percent)
+scope/cards/math.html: Figure(row.trades, unit_noun())|count
+scope/cards/math.html: Figure(row.win_percent, "percent")|out_of_a_hundred_beside(row.break_even_percent)
+scope/cards/math.html: Figure(strike.losses, unit_noun())|count
+scope/cards/math.html: Figure(strike.rate_percent, "percent")|out_of_a_hundred_beside(break_even.percent)
+scope/cards/math.html: Figure(strike.scratches, unit_noun())|count
+scope/cards/math.html: Figure(strike.wins, unit_noun())|count
+scope/cards/money.html: Figure(f.found.same_day_net, "rupees")|rupees
+scope/cards/money.html: Figure(f.held.net, "rupees")|rupees
+scope/cards/money.html: Figure(n, unit_noun())|count
+scope/cards/risk.html: Figure(f.nothing, unit_noun())|count
+scope/cards/risk.html: Figure(f.structure, unit_noun())|count
+scope/cards/risk.html: Figure(f.uncapped, unit_noun())|count
+scope/cards/risk.html: Figure(f.uncapped_trades, unit_noun())|count
+scope/cards/risk.html: Figure(risk.counts[sources.DECLARED_BUDGET], unit_noun())|count
+scope/cards/risk.html: Figure(risk.counts[sources.DEFINED_STOP], unit_noun())|count
+scope/cards/risk.html: Figure(risk.counts[sources.PREMIUM_PAID], unit_noun())|count
+scope/cards/run.html: Figure(f.day_count, "days")|count
+scope/cards/run.html: Figure(run.length, "losses")|count
+scope/cards/strikes.html: Figure(f.figure, unit_noun())|count
+scope/cards/unread.html: Figure(imp.rows_in, "rows")|count
+scope/cards/unread.html: Figure(imp.rows_parsed, "rows")|count
+scope/cards/unread.html: Figure(imp.trips_reconstructed, unit_noun())|count
+scope/cards/unread.html: Figure(imp.trips_refused, unit_noun())|count
+scope/cards/unread.html: Figure(set_aside.total, "rows")|count
+scope/cards/worst-days.html: Figure(share.other_days_count, "days")|count
+scope/chapter.html: Figure(line.more, "rupees")|rupees(signed=false)
+scope/day.html: Figure(count, unit_noun())|count
+scope/day.html: Figure(look_back.taps, "taps")|count
+scope/fact.html: Figure(f.trade_count, unit_noun())|count
+scope/facts/after-close.html: Figure(30, "minutes")|count
+scope/facts/after-close.html: Figure(c.trades, unit_noun())|count
+scope/facts/after-close.html: Figure(lt.capture, "percent")|count
+scope/facts/after-close.html: Figure(lt.capture_trades, unit_noun())|count
+scope/facts/after-close.html: Figure(lt.no_bars, unit_noun())|count
+scope/facts/after-close.html: Figure(lt.not_worked_out, unit_noun())|count
+scope/facts/after-close.html: Figure(lt.total, "rupees")|rupees
+scope/facts/after-close.html: Figure(lt.with_figure, unit_noun())|count
+scope/facts/after-close.html: Figure(n, unit_noun())|count
+scope/facts/after-close.html: Figure(r.capture, "percent")|out_of_a_hundred
+scope/facts/after-close.html: Figure(r.losers, "points")|count
+scope/facts/after-close.html: Figure(r.minute, "minutes")|count
+scope/facts/after-close.html: Figure(r.rupees, "rupees")|rupees
+scope/facts/after-close.html: Figure(r.winners, "points")|count
+scope/facts/after-close.html: Figure(v.came_back, unit_noun())|count
+scope/facts/after-close.html: Figure(v.losers, unit_noun())|count
+scope/facts/after-close.html: Figure(v.measured, unit_noun())|count
+scope/facts/after-close.html: Figure(v.minimum, unit_noun())|count
+scope/facts/after-close.html: Figure(v.not_measured, unit_noun())|count
+scope/facts/after.html: Figure(30, "minutes")|count
+scope/facts/after.html: Figure(c.trades, unit_noun())|count
+scope/facts/after.html: Figure(n, unit_noun())|count
+scope/facts/after.html: Figure(v.his_end, "points")|count
+scope/facts/after.html: Figure(v.his_points, "points")|count
+scope/facts/after.html: Figure(v.measured, unit_noun())|count
+scope/facts/after.html: Figure(v.measured_here, unit_noun())|count
+scope/facts/after.html: Figure(v.minimum, unit_noun())|count
+scope/facts/after.html: Figure(v.not_measured, unit_noun())|count
+scope/facts/after.html: Figure(v.random_end, "points")|count
+scope/facts/after.html: Figure(v.random_points, "points")|count
+scope/facts/back-in.html: Figure(g.median, "minutes")|count
+scope/facts/back-in.html: Figure(g.trades, unit_noun())|count
+scope/facts/before.html: Figure(c.agreed, unit_noun())|count
+scope/facts/before.html: Figure(c.high, unit_noun())|count
+scope/facts/before.html: Figure(c.low, unit_noun())|count
+scope/facts/before.html: Figure(c.measured, unit_noun())|count
+scope/facts/before.html: Figure(k, unit_noun())|count
+scope/facts/before.html: Figure(n, unit_noun())|count
+scope/facts/before.html: Figure(v.after.measured, unit_noun())|count
+scope/facts/before.html: Figure(v.minimum, unit_noun())|count
+scope/facts/best-days.html: Figure(b.trades, unit_noun())|count
+scope/facts/best-days.html: Figure(f.days_have, "days")|count
+scope/facts/best-days.html: Figure(f.trade_count, unit_noun())|count
+scope/facts/charges.html: Figure(f.drag, "rupees")|price
+scope/facts/charges.html: Figure(f.jolt.per_trade, "rupees")|rupees(signed=false)
+scope/facts/charges.html: Figure(f.jolt.trades, unit_noun())|count
+scope/facts/charges.html: Figure(f.jolt.winner, "rupees")|rupees(signed=false)
+scope/facts/charges.html: Figure(f.left_out, unit_noun())|count
+scope/facts/charges.html: Figure(r.gap, "rupees")|price
+scope/facts/charges.html: Figure(r.ours, "rupees")|price
+scope/facts/charges.html: Figure(r.stated, "rupees")|price
+scope/facts/charges.html: Figure(r.stepped, "rupees")|rupees
+scope/facts/clock.html: Figure(f.held.count, "positions")|count
+scope/facts/down.html: Figure(two_losses.population, unit_noun())|count
+scope/facts/held.html: Figure(f.minimum, unit_noun())|count
+scope/facts/held.html: Figure(f.untimed, "contract-days")|count
+scope/facts/held.html: Figure(held_before, "stocks")|count
+scope/facts/held.html: Figure(r.net, "rupees")|rupees
+scope/facts/held.html: Figure(r.rate, "percent")|out_of_a_hundred
+scope/facts/held.html: Figure(r.trades, unit_noun())|count
+scope/facts/held.html: Figure(seconds, "seconds")|hold
+scope/facts/hidden.html: Figure(f.draws, "shuffles")|count
+scope/facts/hidden.html: Figure(f.held.count, "positions")|count
+scope/facts/math.html: Figure(book.top_winners.count, "winners")|count
+scope/facts/math.html: Figure(book.top_winners.winners, "winners")|count
+scope/facts/math.html: Figure(f.held.count, "positions")|count
+scope/facts/math.html: Figure(strike.losses, unit_noun())|count
+scope/facts/math.html: Figure(strike.scratches, unit_noun())|count
+scope/facts/math.html: Figure(strike.wins, unit_noun())|count
+scope/facts/math.html: Figure(w.decided, unit_noun())|count
+scope/facts/money.html: Figure(f.found.best_median_seconds, "seconds")|hold
+scope/facts/money.html: Figure(f.found.same_day_count, unit_noun())|count
+scope/facts/money.html: Figure(f.found.same_day_net, "rupees")|rupees
+scope/facts/money.html: Figure(f.found.top_holding.longest_seconds, "seconds")|hold
+scope/facts/money.html: Figure(f.found.worst_median_loss, "rupees")|rupees(signed=false)
+scope/facts/money.html: Figure(f.found.worst_median_seconds, "seconds")|hold
+scope/facts/money.html: Figure(f.held.count, "positions")|count
+scope/facts/money.html: Figure(f.held.net, "rupees")|rupees
+scope/facts/money.html: Figure(f.trade_count, unit_noun())|count
+scope/facts/money.html: f.found.top_holding.net|figure_whole
+scope/facts/not-told.html: Figure(days.busiest_trips, unit_noun())|count
+scope/facts/not-told.html: Figure(ending.changed.days[0], "days")|count
+scope/facts/not-told.html: Figure(ending.changed.days[1], "days")|count
+scope/facts/not-told.html: Figure(ending.changed.trades[0], unit_noun())|count
+scope/facts/not-told.html: Figure(ending.changed.trades[1], unit_noun())|count
+scope/facts/not-told.html: Figure(f.checks_listed, "checks")|count
+scope/facts/not-told.html: Figure(f.checks_run, "checks")|count
+scope/facts/not-told.html: Figure(f.flagged.run.day_count, "days")|count
+scope/facts/not-told.html: Figure(f.flagged.run.losses, "losses")|count
+scope/facts/not-told.html: Figure(f.flagged.worst.trades, unit_noun())|count
+scope/facts/not-told.html: Figure(f.options.held_gain_days, "days")|count
+scope/facts/not-told.html: Figure(facts["run"].day_count, "days")|count
+scope/facts/not-told.html: Figure(run.length, "losses")|count
+scope/facts/risk.html: Figure(f.uncapped_trades, unit_noun())|count
+scope/facts/run.html: Figure(f.day_count, "days")|count
+scope/facts/run.html: Figure(run.length, "losses")|count
+scope/facts/same-way.html: Figure(g.other, unit_noun())|count
+scope/facts/same-way.html: Figure(g.same, unit_noun())|count
+scope/facts/size.html: Figure(f.minimum, unit_noun())|count
+scope/facts/size.html: Figure(g.trades, unit_noun())|count
+scope/facts/strikes.html: Figure(f.from_close, unit_noun())|count
+scope/facts/strikes.html: Figure(f.minimum, unit_noun())|count
+scope/facts/strikes.html: Figure(f.options, unit_noun())|count
+scope/facts/strikes.html: Figure(f.placed, unit_noun())|count
+scope/facts/strikes.html: Figure(r.net, "rupees")|rupees
+scope/facts/strikes.html: Figure(r.rate, "percent")|out_of_a_hundred
+scope/facts/strikes.html: Figure(r.trades, unit_noun())|count
+scope/facts/unread.html: Figure(imp.rows_in, "rows")|count
+scope/facts/unread.html: Figure(imp.rows_parsed, "rows")|count
+scope/facts/unread.html: Figure(imp.trips_reconstructed, unit_noun())|count
+scope/facts/unread.html: Figure(imp.trips_refused, unit_noun())|count
+scope/facts/unread.html: Figure(n, "rows")|count
+scope/facts/unread.html: Figure(number, "rows")|count
+scope/facts/unread.html: Figure(refused|length, unit_noun())|count
+scope/facts/unread.html: Figure(set_aside.total, "rows")|count
+scope/facts/worst-days.html: Figure(b.trades, unit_noun())|count
+scope/facts/worst-days.html: Figure(f.trade_count, unit_noun())|count
+scope/facts/worst-days.html: Figure(share.other_days_count, "days")|count
+scope/hero/_forms.html: Figure(m.k, unit_noun(), opens=k_href)|count
+scope/hero/_forms.html: Figure(m.n, unit_noun(), opens=n_href)|count
+scope/hero/_forms.html: Figure(n, unit_noun(), opens=href)|count
+scope/hero/_forms.html: Figure(s.net, "rupees", opens=s.href)|rupees
+scope/hero/_forms.html: Figure(s.per_trade, "rupees")|rupees
+scope/hero/_forms.html: Figure(s.trades, unit_noun())|count
+scope/hero/_rule.html: Figure(rules.others, "rules")|count
+scope/hero/after-loss/_after.html: Figure(v.his_points, "points")|count
+scope/hero/after-loss/_after.html: Figure(v.random_points, "points")|count
+scope/hero/after-loss/_after_close.html: Figure(v.came_back, unit_noun())|count
+scope/hero/after-loss/_after_close.html: Figure(v.losers, unit_noun())|count
+scope/hero/after-loss/_before.html: Figure(c.high, unit_noun())|count
+scope/hero/after-loss/_before.html: Figure(c.low, unit_noun())|count
+scope/hero/after-loss/_decision.html: Figure(k, unit_noun())|count
+scope/hero/after-loss/_decision.html: Figure(r.other, unit_noun())|count
+scope/hero/after-loss/_story.html: Figure(d.count.k, unit_noun())|count
+scope/hero/after-loss/_story.html: Figure(d.count.n, unit_noun(), opens=d.href)|count
+scope/hero/after-loss/_story.html: Figure(d.more|length, unit_noun())|count
+scope/hero/after-loss/_story.html: Figure(s.lots, "lots")|count
+scope/hero/after-loss/_story.html: Figure(s.net, "rupees", opens=d.href)|rupees_on_a_trade
+scope/hero/after-loss/_story.html: Figure(s.qty, "units")|count
+scope/hero/after-loss/_story.html: Figure(s.units, "units")|count
+scope/hero/behaviour/_busiest.html: Figure(b.data.busiest, unit_noun())|count
+scope/hero/behaviour/_day_trades.html: Figure(dt.minimum, "days")|count
+scope/hero/behaviour/_day_trades.html: Figure(m.days, "days")|count
+scope/hero/behaviour/_day_trades.html: Figure(q.days, "days")|count
+scope/hero/behaviour/_run.html: Figure(s.net, "rupees")|rupees
+scope/hero/behaviour/_run.html: Figure(s.running, "rupees")|rupees
+scope/hero/clock/_by_hour.html: Figure(k.costliest.net, "rupees", opens=k.costliest.href)|rupees
+scope/hero/clock/_grid.html: Figure(k.net, "rupees", opens=k.href)|rupees
+scope/hero/clock/_overnight.html: Figure(b.data.held, "positions")|count
+scope/hero/clock/_overnight.html: Figure(b.data.whole, "positions")|count
+scope/hero/frame.html: Figure(c.k, unit_noun())|count
+scope/hero/frame.html: Figure(c.k, unit_noun(), opens=c.k_href)|count
+scope/hero/frame.html: Figure(c.n, unit_noun())|count
+scope/hero/frame.html: Figure(c.n, unit_noun(), opens=c.n_href)|count
+scope/hero/frame.html: Figure(r.figure.net, "rupees", opens=r.figure.href)|rupees
+scope/hero/frame.html: Figure(r.figure.trades, unit_noun())|count
+scope/hero/frame.html: Figure(r.was, "rupees")|rupees
+scope/hero/frame.html: Figure(r.was_count.k, unit_noun())|count
+scope/hero/frame.html: Figure(r.was_count.n, unit_noun())|count
+scope/hero/money/_days.html: Figure(b.data.days_have, "days")|count
+scope/hero/money/_days.html: Figure(s.net, "rupees", opens=s.href)|rupees
+scope/hero/money/_days.html: Figure(s.trades, unit_noun())|count
+scope/hero/money/_each_book.html: Figure(w.decided, unit_noun())|count
+scope/hero/wins-and-losses/_losers.html: Figure(b.data.above, "rupees")|rupees(signed=false)
+scope/hero/wins-and-losses/_too_few_aha.html: Figure(b.trades, unit_noun(), opens=b.href)|count
+scope/home.html: Figure(imp.rows_in, "rows")|count
+scope/home.html: Figure(imp.rows_parsed, "rows")|count
+scope/home.html: Figure(lo.trades, unit_noun())|count
+scope/home.html: Figure(mb.charges, "rupees")|rupees(signed=false)
+scope/home.html: Figure(pages, "pages")|count
+scope/home.html: Figure(part, "rupees", opens=lo.href)|rupees
+scope/home.html: Figure(r.net, "rupees", opens=r.href)|rupees
+scope/home.html: Figure(r.trades, unit_noun())|count
+scope/home.html: Figure(record_total, "rupees")|rupees
+scope/home.html: Figure(s.per_trade, "rupees", opens=s.href)|rupees
+scope/home.html: Figure(s.trades, unit_noun())|count
+scope/home.html: Figure(starts.was, "rupees")|rupees
+scope/home.html: Figure(trade_count, unit_noun())|count
+scope/home.html: Figure(trading_day_count, "days")|count
+scope/home.html: Figure(verdict.standout.net, "rupees")|rupees(signed=false)
+scope/trades.html: Figure(listing.net_total, "rupees")|rupees
+scope/trades.html: Figure(listing.shown, unit_noun())|count
+scope/trades.html: Figure(listing.total, unit_noun())|count
+upload.html: Figure(guide.steps|length, "steps")|count
+week.html: Figure(a.made_money, unit_noun(), opens=href)|count
+week.html: Figure(a.n, unit_noun())|count
+week.html: Figure(a.n, unit_noun(), opens=href)|count
+week.html: Figure(a.net, "rupees", opens=href)|rupees
+week.html: Figure(card.kept_days, "days", opens="/rules/trades?rule=" ~ card.rule.id ~ "&which=kept&week=" ~ monday if card.kept_days else none)|count
+week.html: Figure(card.traded_days, "days")|count
+year.html: Figure(r.busiest.trades, unit_noun())|count
+year.html: Figure(r.drawdown.days_below, "trading days")|count
+year.html: Figure(r.months_made, "months")|count
+year.html: Figure(r.months_traded, "months")|count
+year.html: Figure(r.trades, unit_noun(), opens=hrefs.all)|count

@@ -69,7 +69,9 @@ def _record_r():
     trips.append(replace(held, gross=D("300.00")))
     fees = {k: v[4] for k, v in R.items()} | {"h1": "25.50"}
     entries = [
-        W.TripCharge(t.trip_id, t.trading_day, t.gross, "tradebook", {"tradebook": D(fees[t.trip_id])})
+        W.TripCharge(
+            t.trip_id, t.trading_day, t.gross, "tradebook", {"tradebook": D(fees[t.trip_id])}
+        )
         for t in trips
     ]
     return trips, entries
@@ -176,7 +178,13 @@ def test_busiest_days():
     trips, _entries = _record_r()
     printed = SM.trade_nets(trips)
     assert [printed[k] for k in ("r1", "r2", "r3", "r4", "r5", "r6", "h1")] == [
-        560, -280, 100, -436, 61, 0, 275
+        560,
+        -280,
+        100,
+        -436,
+        61,
+        0,
+        275,
     ]
     same = [t for t in trips if t.closed_same_day]
     e = ENTRY["day-trades-group"]

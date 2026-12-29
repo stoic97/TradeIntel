@@ -190,11 +190,7 @@ def test_each_addition_is_marked_as_scopes_and_defined_in_one_line():
 def _calls(formula: str) -> set[str]:
     """The operators and constants a formula names; its fields are written ``$name``."""
     tree = ast.parse(formula.replace("$", "F_"), mode="eval")
-    return {
-        n.id
-        for n in ast.walk(tree)
-        if isinstance(n, ast.Name) and not n.id.startswith("F_")
-    }
+    return {n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and not n.id.startswith("F_")}
 
 
 def _fields(formula: str) -> set[str]:

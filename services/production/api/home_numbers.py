@@ -107,7 +107,7 @@ def _drop(trips, nets) -> dict | None:
 
 
 def charges_of(wf) -> Decimal:
-    """The charges stored with his trades, cut once toward zero as a rupee figure is printed."""
+    """The charges stored with his trades, rounded once as a rupee figure is printed."""
     return Decimal(formatting.whole(wf.charges)) if wf.included else Decimal(0)
 
 
@@ -254,7 +254,10 @@ def numbers(trips, nets, wf, gross_only: bool) -> dict:
             sub="entry to exit, median",
         ),
         _tile(
-            "Per trade", Fig(formatting.nearest_rupee(net / len(trips)), "rupees"), trades_href()
+            # Worked from the exact result, so the filter rounds it once.
+            "Per trade",
+            Fig(mx.period_result(t.net for t in trips) / len(trips), "rupees"),
+            trades_href(),
         ),
         _tile(
             "Longest losing run",

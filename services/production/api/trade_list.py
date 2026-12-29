@@ -461,7 +461,12 @@ def day_thirds(
     order of trades. A day at a cut point stays with the days below it, so days with the same
     count are never split; a third left empty by a tie is left out. A day is the day he closed
     (the calendar's day). Returns each third (value, label, fewest, most) and each trade's.
+
+    Same-day trades only, as every figure on Your numbers reads, when some were held past the
+    day: a held position is in no third and its day counts none of it (definitions_v1.md
+    sections 1 and 8).
     """
+    trips = mx.same_day_trips(trips) or trips
     per_day = Counter(t.exit_ts.date().isoformat() for t in trips)
     if not per_day:
         return [], {}

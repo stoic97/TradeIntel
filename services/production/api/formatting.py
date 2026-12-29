@@ -9,10 +9,11 @@ every trader's own P&L write money; a Western 1,234,567 reads as foreign and is 
 to misread by a factor of ten. A result carries its sign, +₹ or −₹ with the true minus
 (U+2212), as the design kit draws it; an amount such as a budget or a price does not.
 
-Every figure is cut to whole units toward zero, exactly as the templates' int() always
-cut it, so moving the formatting here changes how a figure is written and never which
-figure it is. The tone (loss, gain, plain) follows the figure as printed: a result
-printed as ₹0 is not coloured as a loss.
+Every rupee figure is rounded once, from its exact value, to the whole rupee, half away from
+zero (``to_the_rupee``): a figure exactly half way between two rupees goes to the one further
+from zero, on either side of it. Counts and times are whole units cut toward zero. The tone
+(loss, gain, plain) follows the figure as printed: a result printed as ₹0 is not coloured as a
+loss.
 """
 
 from __future__ import annotations
@@ -30,10 +31,17 @@ MINUS = "\u2212"
 RUPEE = "\u20b9"
 
 
+def to_the_rupee(value) -> int:
+    """The one rounding of a printed rupee figure: once, from the exact value, to the whole
+    rupee, half away from zero. +0.50 is +1, -0.50 is -1, +2.49 is +2, -2.50 is -3. A float is
+    read as its written digits."""
+    return int(_exact(value).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+
+
 def whole(value) -> int:
-    """Whole rupees as the rupee filters write them (cut toward zero), for a figure built from
+    """Whole rupees as the rupee filters write them (``to_the_rupee``), for a figure built from
     written figures: a column that must add up to the total it sits beside."""
-    return _whole(value)
+    return to_the_rupee(value)
 
 
 def _exact(value) -> Decimal:
@@ -44,19 +52,20 @@ def printed_parts(parts, start=0, total=None) -> list[Decimal]:
     """Parts as they are printed beside their total, so the printed parts add up to it.
 
     The one rule for every page that prints parts beside a total. The total is rounded once, as
-    it is printed anywhere else: the running value after the parts, cut as every rupee figure is,
-    less the running value before them (``start``), cut the same way. A page that prints its own
-    total some other way passes it as ``total``. Each part is printed as its own cut; when those
-    cuts do not add up to the total, the fewest parts move, a rupee each, toward the total: the
-    parts whose cut dropped the most of them (largest remainder; a tie goes to the earlier part).
-    So a part is never more than a rupee from its own cut, and one part between two printed
+    it is printed anywhere else: the running value after the parts, rounded as every rupee figure
+    is (``to_the_rupee``), less the running value before them (``start``), rounded the same way.
+    A page that prints its own total some other way passes it as ``total``. Each part is printed
+    as its own rounding; when those do not add up to the total, the fewest parts move, a rupee
+    each, toward the total: the parts whose rounding moved them furthest the other way (largest
+    remainder; a tie goes to the earlier part). So a part is never more than a rupee from its own
+    rounding, and one part between two printed
     values (a candle between its open and close, a drop between a high and a low) is printed as
     their difference.
     """
     exact = [_exact(p) for p in parts]
     if total is None:
-        total = _whole(_exact(start) + sum(exact, Decimal(0))) - _whole(_exact(start))
-    out = [Decimal(_whole(p)) for p in exact]
+        total = to_the_rupee(_exact(start) + sum(exact, Decimal(0))) - to_the_rupee(_exact(start))
+    out = [Decimal(to_the_rupee(p)) for p in exact]
     short = int(total) - int(sum(out, Decimal(0)))
     if not out or not short:
         return out
@@ -164,7 +173,8 @@ def printed_year(trips, year: str, book: str | None = None) -> tuple[Decimal, di
 
 
 def _whole(value) -> int:
-    """Whole units, cut toward zero. Floats go through str so 0.1 stays 0.1."""
+    """Whole units of a count or a time, cut toward zero. Floats go through str so 0.1 stays
+    0.1. A rupee figure is rounded by ``to_the_rupee`` instead."""
     if isinstance(value, float):
         value = Decimal(str(value))
     return int(value)
@@ -185,9 +195,9 @@ def rupees(value, signed: bool = True, exact: bool = False) -> str:
     """−₹12,345 / +₹12,345 / ₹0; with signed=False an amount, ₹12,345, has no plus.
 
     exact=True keeps the paise metrics decided (an average, −₹911.76) rather than
-    cutting to whole rupees: a figure with paise is a different figure without them.
+    rounding to whole rupees: a figure with paise is a different figure without them.
     """
-    n = _whole(value)
+    n = int(_exact(value)) if exact else to_the_rupee(value)
     written = RUPEE + indian_grouping(n)
     if exact:
         fraction = str(abs(Decimal(str(value)))).partition(".")[2]
@@ -202,30 +212,26 @@ def rupees(value, signed: bool = True, exact: bool = False) -> str:
 
 
 def nearest_rupee(value) -> Decimal:
-    """An approximate figure to the nearest whole rupee, half up: what "about ₹X" prints.
-
-    Every exact rupee figure is cut toward zero (``rupees``); a figure said as about one is a
-    benchmark, not money held, and about 33.99 is 34. Only such a figure comes here.
-    """
-    # TICKET-1159: the fixed-deposit interest on Your numbers, Pawan's review of 4 Dec 2026.
-    return _exact(value).quantize(Decimal(1), rounding=ROUND_HALF_UP)
+    """An approximate figure to the nearest whole rupee: what "about ₹X" prints, rounded as
+    every rupee figure is (``to_the_rupee``). About 33.99 is 34."""
+    return Decimal(to_the_rupee(value))
 
 
 def rupees_on_a_trade(value) -> str:
     """As rupees, but a real amount under a rupee keeps its paise.
 
     On one trade, a win of 96 paise cut to ₹0 reads as a winner that made nothing. Totals
-    and averages keep the whole-rupee cut.
+    and averages keep the whole rupee.
     """
     paise = Decimal(str(value)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-    if _whole(value) != 0 or not paise:
+    if to_the_rupee(value) != 0 or not paise:
         return rupees(value)
     return f"{MINUS if paise < 0 else '+'}{RUPEE}{abs(paise)}"
 
 
 def tone(value) -> str:
     """The kit's class suffix for a signed rupee figure: num--loss, num--gain, num--plain."""
-    n = _whole(value)
+    n = to_the_rupee(value)
     return "loss" if n < 0 else "gain" if n > 0 else "plain"
 
 
