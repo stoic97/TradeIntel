@@ -19,7 +19,7 @@
   {%- for t in list %}
   {%- set cls = "hs-cell" ~ (" hs-cell--total hs-cell--total-" ~ t.strong if t.strong else "") ~ ("" if t.core else " hs-cell--extra") ~ (" hs-cell--wide" if t.wide else "") %}
   {%- if t.href %}<a class="{{ cls }}" href="{{ t.href }}">{% else %}<div class="{{ cls }}">{% endif %}
-    <span class="hs-cell__label">{{ t.label }}{% if t.info %} <span class="hs-i" title="{{ t.info }}">ⓘ</span>{% endif %}</span>
+    <span class="hs-cell__label">{{ t.label }}</span>
     <span class="hs-cell__row">{{ fig(t.fig) }}{% if t.spark %}<span class="hs-cell__spark">{{ t.spark }}</span>{% endif %}</span>
     {%- if t.sub %}<span class="hs-cell__sub">{{ t.sub }}</span>{% endif %}
   {%- if t.href %}</a>{% else %}</div>{% endif %}
@@ -31,7 +31,10 @@
 {%- endmacro %}
 {%- if nums %}
 <section class="card hs-sec hs-numbers hn" aria-labelledby="hs-numbers">
-  <div class="hs-head"><h2 class="card-title" id="hs-numbers">Know your numbers{% if nums.same_day_basis %} <span class="hs-i" title="Batting average, average win and loss, win/loss ratio and longest losing run count same-day trades only">ⓘ</span>{% endif %}</h2><a class="link link--back" href="/numbers">All your numbers</a></div>
+  <div class="hs-head"><h2 class="card-title" id="hs-numbers">Know your numbers</h2>{% from "_fx.html" import fx, printed with context %}
+  {#- The section's one opener: the header's and the tiles' ⓘ words moved in, word for word. #}
+  {%- set infos = (nums.general + nums.performance)|selectattr("info")|list %}
+  {%- call fx(cls="fx--corner") %}{{ printed(["home/_numbers.html"], home=true, skip=[] if nums.strip else ["money-line-charges"]) }}{% if nums.same_day_basis %}<p class="body-small">Batting average, average win and loss, win/loss ratio and longest losing run count same-day trades only</p>{% endif %}{% for t in infos %}<div class="fx__fig"><p class="fx__name">{{ t.label }}</p><p class="fx__note">{{ t.info }}</p></div>{% endfor %}{% endcall %}<a class="link link--back" href="/numbers">All your numbers</a></div>
   <div class="hs-panels">
     <div class="hs-panel">
       <h3 class="label hs-panel__title">General</h3>

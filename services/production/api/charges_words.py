@@ -19,9 +19,9 @@ NOTHING_ADDED = "Nothing was added."
 CALCULATED_LABEL = "Charges (calculated, not from your broker)"
 CALCULATED_LINE = CALCULATED_LABEL + ": {rupees}."
 
-# Calculated charges by default: the tap for the result before them, and the way to
-# change the brokerage in them. New words, for D9 on the ticket.
-SEE_BEFORE = "See before charges"
+# Calculated charges by default: the result before them, and the way to change the brokerage
+# in them, inside the card's "How it's worked ›" opener (the tap they sat behind is gone). New
+# words, for D9 on the ticket.
 BEFORE_LINE = "Before charges: {rupees}."
 CHANGE_BROKERAGE = "Change your brokerage"
 

@@ -25,6 +25,7 @@ from services.production.api import (
     connect_sync,
     dial,
     door,
+    figure_opener,
     file_accept,
     findings,
     formatting,
@@ -88,6 +89,7 @@ wins_gap.register(TEMPLATES.env)  # the math page's gap bar and years
 findings.register(TEMPLATES.env)  # a finding's two labels, read only from a Finding
 chance.register(TEMPLATES.env)  # the chance line, read only from its band (TICKET-919)
 door.register(TEMPLATES.env)  # the door's words, one place (TICKET-914)
+figure_opener.register(TEMPLATES.env)  # each card's How it's worked opener
 file_accept.register(TEMPLATES.env)  # what every file input offers to take, phones included
 your_accounts.register(TEMPLATES.env)  # the consent's "your settings" links to Your brokers
 
@@ -124,6 +126,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_middleware(request_log.RequestLog)  # outermost: it times and writes every request
     app.mount("/static", StaticFiles(directory=str(HERE / "static")), name="static")
 
+    app.include_router(figure_opener.router)  # Check it yourself: a figure's own rows
     app.include_router(routes_home.router)
     app.include_router(routes_identity.router)
     app.include_router(routes_google.router)

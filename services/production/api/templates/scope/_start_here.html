@@ -60,7 +60,8 @@
   <li class="home-groups__row home-groups__row--marked" data-group="{{ g.key }}"><span class="home-groups__name">{{ g.name }}</span>{% if g.hint %}<span class="visually-hidden home-groups__opens"> {{ g.hint }}</span>{% endif %}</li>
   {%- endfor %}
   {%- for g in rest %}
-  <li class="home-groups__row home-rest__row" data-group="{{ g.key }}"><p class="label label--plain home-rest__name">{{ g.name }}</p><p class="body home-rest__said">{{ rest_said(g) }}</p>{% if g.href %}<a class="link home-rest__go" href="{{ g.href }}">{{ g.button }} ›</a>{% endif %}{% if g.hint %}<span class="visually-hidden home-groups__opens"> {{ g.hint }}</span>{% endif %}</li>
+  <li class="home-groups__row home-rest__row" data-group="{{ g.key }}">{#- The link sits on the name's line, right-aligned as a card's "How it's worked ›"
+      does, in fewer words; its full words stay its accessible name. #}<div class="home-rest__head"><p class="label label--plain home-rest__name">{{ g.name }}</p>{% if g.href %}<a class="link home-rest__go" href="{{ g.href }}" aria-label="{{ g.button }}">Scope into it ›</a>{% endif %}</div><p class="body home-rest__said">{{ rest_said(g) }}</p>{% if g.hint %}<span class="visually-hidden home-groups__opens"> {{ g.hint }}</span>{% endif %}</li>
   {%- endfor %}
 </ul>
 {%- endmacro %}

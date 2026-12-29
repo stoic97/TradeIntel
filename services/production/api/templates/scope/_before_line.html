@@ -1,0 +1,4 @@
+{#- The result before the calculated charges, in its signed words: what one tap on "See before
+    charges" opened, now inside the card's opener. -#}
+{%- set lead, tail = charges_words.BEFORE_LINE.split("{rupees}") %}
+<p class="gross-line">{{ lead }}<span class="num">{{ Figure(calc.before, "rupees")|rupees }}</span>{{ tail }}</p>

@@ -17,6 +17,7 @@ from services.production.api import (
     chance,
     dial,
     door,
+    figure_opener,
     file_accept,
     findings,
     formatting,
@@ -38,6 +39,7 @@ def template_env(extra: dict[str, str] | None = None) -> Environment:
     findings.register(env)
     chance.register(env)
     door.register(env)
+    figure_opener.register(env)
     file_accept.register(env)
     wins_gap.register(env)
     static_assets.register(env)
