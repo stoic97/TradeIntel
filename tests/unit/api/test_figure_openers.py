@@ -360,3 +360,13 @@ def test_every_opener_is_a_details_element_closed_until_he_asks(client, path):
     for o in openers:
         assert re.match(r'<details class="fx[^"]*"[^>]*>\s*<summary class="fx__open"', o)
         assert " open" not in o.split(">", 1)[0] and "<script" not in o
+
+
+def test_a_text_cell_never_reads_as_a_spreadsheet_formula():
+    """A symbol is his broker's text; a cell starting =, +, - or @ would run as a formula in a
+    spreadsheet, so it is written as text. Figures stay numbers, minus signs and all."""
+    from services.production.api import figure_opener as FO
+
+    assert FO.as_text("=HYPERLINK(1)") == "'=HYPERLINK(1)"
+    assert FO.as_text("@SUM(1)") == "'@SUM(1)"
+    assert FO.as_text("NIFTY 25000 CE") == "NIFTY 25000 CE"

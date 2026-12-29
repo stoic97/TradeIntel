@@ -28,6 +28,7 @@ from services.production.api import formatting
 from services.production.api import home_progress as HP
 from services.production.api.routes_consent import has_diagnosis_consent
 from services.production.api.routes_identity import current_trader
+from services.production.ctr.profiles import registry as profiles
 from services.production.db.session import make_session
 from services.production.mirror import figure_registry as FR
 from services.production.mirror import loader
@@ -129,6 +130,11 @@ def has_file(key: str) -> bool:
     return e is not None and key in PRINTED and all(f in FIELDS for f in fields_of(e))
 
 
+def as_text(value: str) -> str:
+    """A text cell as text: one starting =, +, - or @ would run as a formula in a spreadsheet."""
+    return "'" + value if value[:1] in ("=", "+", "-", "@") else value
+
+
 def write(e: FR.Entry, trips: list[mx.Trip], imp, trades_are: str) -> str:
     """The file: the header block, a blank line, then one row per trade the figure counts."""
     rows = rows_of(e, trips)
@@ -155,7 +161,7 @@ def write(e: FR.Entry, trips: list[mx.Trip], imp, trades_are: str) -> str:
             [
                 t.entry_ts.isoformat(timespec="seconds"),
                 t.exit_ts.isoformat(timespec="seconds"),
-                t.symbol,
+                as_text(t.symbol),
                 "no" if t.closed_same_day else "yes",
                 *(FIELDS[f](t) for f in fields),
             ]
@@ -173,7 +179,10 @@ def check_csv(request: Request, key: str):
             return RedirectResponse("/login", status_code=303)
         if not has_diagnosis_consent(sess, trader):
             return RedirectResponse("/consent", status_code=303)
-        trips, imp = loader.load_for(sess, trader)
+        try:
+            trips, imp = loader.load_for(sess, trader)
+        except (profiles.UnknownInstrument, loader.MisdeclaredQuantityUnit):
+            raise HTTPException(404) from None  # the record his pages can't read yet either
         if not trips or imp is None:
             raise HTTPException(404)
         body = write(entry(key), trips, imp, WHOLE_RECORD)
