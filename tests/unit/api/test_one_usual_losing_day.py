@@ -38,8 +38,8 @@ way a file with each trade's day and no time reads. Its day has no path to draw,
 takes the usual from its second place; it gives the same answer: across 10 losing days, ₹550.
 Before, that place took every trade, the held loss in: across 11 losing days, ₹600. On the
 nine-day record it took the same place whenever the Journal had no usual, and printed across 10
-losing days (the nine and the held loss), ₹550; now it prints none. Your process's Day control
-needs trade times on such a file and says "Not in your file: trade times" in place of its row.
+losing days (the nine and the held loss), ₹550; now it prints none. On such a file Your process
+keeps the usual and says "Not in your file: trade times" in place of the days down at some point.
 
 The Journal day's usual reads 1390's block: "This day", "Your usual losing day", and "Across your
 N losing days." under them.
@@ -231,7 +231,8 @@ def test_a_day_level_file_has_no_path_to_draw(timeless_client, engine):
 def test_a_day_level_file_gives_the_same_usual_losing_day(timeless_client, engine):
     days, usual, this = journal_usual(timeless_client, engine, READ_DAY)
     assert (days, usual, this) == ("10", "550", "1,000"), "the same-day median, not the held -600"
-    # Your process's Day control reads the order of trades within a day, which a file with no
-    # times does not give: it says so in place of the row, and prints no usual of its own.
-    assert process_usual(timeless_client) == set()
-    assert "Not in your file: trade times" in day_control_text(timeless_client)
+    assert process_usual(timeless_client) == {"550"}
+    # The days down more than that at some point read the order of trades within a day, which a
+    # file with no times does not give: that part says so in place of its count.
+    said = day_control_text(timeless_client)
+    assert "Not in your file: trade times" in said and "at some point" not in said

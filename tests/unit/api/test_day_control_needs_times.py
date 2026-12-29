@@ -5,8 +5,10 @@ its trades taken in the order they closed. A Dhan Global Transactions file write
 midnight, so on such a record that order is only the order of the rows, and the low is made up.
 
 * The row is tagged as needing trade times (``scope_map.VIEW_FIELDS``).
-* On a record with no times it keeps its place on the page and says "Not in your file: trade
-  times", as Execution and "Your size after a loss" do, with no count of days down at some point.
+* On a record with no times it keeps its place on the page and keeps his usual losing day,
+  which is worked from each day's total and needs no times. Only the days down more than that at
+  some point say "Not in your file: trade times", as "Your size after a loss" does: its label
+  and the state, no count.
 * On a record that mixes timed and timeless days it counts the timed days only, and says how
   many contract-days it leaves out, in the words the ID strip and the held page already use.
 * On a record with times it is unchanged.
@@ -173,15 +175,48 @@ def timeless(engine):
     return _upload(upload_client(engine), [("global.csv", TR.LONG_GLOBAL_TEXT)])
 
 
-def test_on_a_record_with_no_times_day_control_keeps_its_place_and_says_so(timeless):
+def _rows(html: str) -> list[tuple[str, str]]:
+    return re.findall(r'<section class="process__row" id="([^"]+)">(.*?)</section>', html, re.S)
+
+
+def test_on_a_record_with_no_times_day_control_keeps_its_place_and_its_usual_losing_day(
+    timeless,
+):
     html = timeless.get("/process").text
-    rows = dict(
-        re.findall(r'<section class="process__row" id="([^"]+)">(.*?)</section>', html, re.S)
-    )
-    assert "day-control" in rows, list(rows)
-    said = _text(rows["day-control"])
-    assert "Day control" in said
-    assert TIMES_SAID in said
-    assert AT_SOME_POINT not in said and "usual losing day" not in said
-    assert 'class="num' not in rows["day-control"]  # no figure in the row
+    rows = _rows(html)
+    keys = [k for k, _ in rows]
+    assert "day-control" in keys, keys
+    assert keys.index("day-control") < keys.index("execution")  # in its place, not moved last
+    body = dict(rows)["day-control"]
+    said = _text(body)
+    # LONG_GLOBAL_TEXT's day n nets 65 x (n + 1) - 65 x (5 + 3 x (n mod 5)) - 20. Its 11 losing
+    # days, sorted: -800, -670, -540, -475, -410, -345, -280, -215, -150, -85, -20; the median,
+    # the 6th of 11, is -345.
+    assert re.search(r"Your usual losing day: −₹345 ?\.", said), said
     assert AT_SOME_POINT not in _text(html)
+    assert "you finished lower than that" not in said
+
+
+def test_on_a_record_with_no_times_the_days_down_line_says_the_field_in_place(timeless):
+    body = dict(_rows(timeless.get("/process").text))["day-control"]
+    line = re.search(
+        r'<p class="body process__line">(?:(?!</p>).)*?data-missing.*?</p>', body, re.S
+    )
+    assert line is not None, body
+    label = re.search(r'<span class="process__label">(.*?)</span>', line.group(0), re.S)
+    assert label is not None
+    assert _text(label.group(1)).strip() == P.LABELS["dipped"]  # its label, as plain words
+    assert TIMES_SAID in _text(line.group(0))
+    assert 'class="num' not in line.group(0)  # no count beside the state
+    assert "line=dipped" not in body and "line=fell" not in body  # nothing opens a made-up set
+
+
+def test_on_a_record_with_no_times_the_usual_losing_day_keeps_its_measure():
+    # Built from the made-up day-level lines alone: the usual is kept with its measure, so the
+    # earlier reading's figure still sits beside it.
+    row = _day_control(
+        [trip(f"x{k}", f"2026-03-{dd:02d}", -100 * k, None) for k, dd in enumerate(range(2, 14), 1)]
+    )
+    usual = next(ln for ln in row.lines if ln.measure is not None)
+    assert _plain(usual.text) == "Your usual losing day: −₹650."
+    assert AT_SOME_POINT not in " ".join(_plain(ln.text) for ln in row.lines)
