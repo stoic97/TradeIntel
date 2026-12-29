@@ -12,9 +12,10 @@
     `leads_to`) and they are read inside the panel. `charges_note` is the charges sentence, also in
     there: a page with no rupee result before charges empties it. -#}
 {% extends "layout.html" %}
-{% from "_components.html" import path, gross_line, sample_charges_line, uncounted_line, trades, button, notes_button, notes_what, before_charges %}
+{% from "_components.html" import path, gross_line, sample_charges_line, uncounted_line, trades, button, notes_what, before_charges %}
 {% from "scope/_spine.html" import rail, steps, all_pages, report_bar %}
 {% from "_missing.html" import fix_line %}
+{% from "_fx.html" import fx, fx_page, printed with context %}
 {% block stage %}
 {% if spine is defined %}{{ rail(spine, chapter, index, back_href, fact) }}{% else %}{{ path(chapter.facts|length, index, chapter.name, back_href, fact.title) }}{% endif %}
 {% endblock %}
@@ -24,20 +25,15 @@
     {%- set leads %}{% block leads_to %}{% endblock %}{% endset %}
     {%- set gross %}{% if sample %}{{ sample_charges_line() }}{% endif %}{% block charges_note %}{% if not imp.fees_available and not charges_known %}{{ gross_line() }}{% endif %}{% endblock %}{% endset %}
     {%- set what = notes_what(counted, self.came_from()|trim, gross|trim, leads=leads|trim)|trim %}
-    <div class="page-label"><p class="fact__chapter">CHAPTER {{ Figure(chapter.number, "chapter") }} · FACT {{ Figure(number, "fact") }} OF {{ Figure(chapter.facts|length, "facts") }}</p>
-    <details class="page-notes">{{ notes_button(what) }}
-    <div class="page-notes__panel">
-      <p class="page-notes__what body-small">{{ what }}</p>
-      {% if counted %}{% block how %}{% endblock %}{% endif %}
-      {% include "scope/_ladder.html" %}
-      {% include "scope/_ladder_words.html" %}
-      {% if gross|trim %}<div id="before-charges">{{ gross }}</div>{% endif %}
-      {% block came_from %}{% endblock %}
-    </div>
-    </details>{% if tour is defined %}<button class="tour-open" type="button" data-tour-open hidden>Guide me</button>{% endif %}</div>
+    {#- No Notes panel (the founder's ruling of 29 Dec 2026). How the figure was counted, its
+        ladder and the before-charges lines (#before-charges) moved into the opener under the
+        figure; the marks' words, the file and version and the pages reached from here into the
+        page's own opener at its foot, word for word. The figures the page prints that the
+        registry has written say how they are worked first. #}
+    <div class="page-label"><p class="fact__chapter">CHAPTER {{ Figure(chapter.number, "chapter") }} · FACT {{ Figure(number, "fact") }} OF {{ Figure(chapter.facts|length, "facts") }}</p>{% if tour is defined %}<button class="tour-open" type="button" data-tour-open hidden>Guide me</button>{% endif %}</div>
     <h1 class="title fact__title">{% block fact_title %}{{ fact.title }}{% endblock %}</h1>
     {% if f.state %}{% include "scope/_state.html" %}{% if fix is defined and fix %}{{ fix_line(fix) }}{% endif %}{% else %}{% block head %}{% endblock %}{% endif %}
-    <div class="fact__notes">{% if gross|trim %}{{ before_charges() }}{% endif %}{% include "scope/_rung.html" %}</div>
+    <div class="fact__notes">{% if gross|trim %}{{ before_charges() }}{% endif %}{% include "scope/_rung.html" %}{% call fx(cls="fx--fact") %}{% if not f.state %}{{ printed(["scope/facts/" ~ fact.key ~ ".html"]) }}{% endif %}{% if counted %}{% block how %}{% endblock %}{% endif %}{% include "scope/_ladder.html" %}{% if gross|trim %}<div id="before-charges">{{ gross }}</div>{% endif %}{% endcall %}</div>
     {% include "scope/_set_rule.html" %}
     {% block more %}{% endblock %}
     {{ uncounted_line(imp.trips_refused) }}
@@ -54,6 +50,11 @@
   {%- endif %}
   {% endblock %}
   {% block lineage %}{% endblock %}
+  {%- call fx_page() %}
+    <p class="fx__what body-small">{{ what }}</p>
+    {% include "scope/_ladder_words.html" %}
+    {% block came_from %}{% endblock %}
+  {%- endcall %}
   {%- if spine is defined %}
   {{ steps(spine) }}
   {{ all_pages(spine, answers) }}

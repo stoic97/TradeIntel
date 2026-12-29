@@ -2,8 +2,9 @@
     the chapter's facts on the navy stage, then one story card per fact, in slice order.
     Every sentence is the Mirror's own, word for word (test_wording_reference.py). -#}
 {% extends "layout.html" %}
-{% from "_components.html" import button, dial, dials, gross_line, sample_charges_line, uncounted_line, notes_button, notes_what, before_charges %}
+{% from "_components.html" import button, dial, dials, gross_line, sample_charges_line, uncounted_line, notes_what, before_charges %}
 {% set nav = "scope" %}
+{% from "_fx.html" import fx, fx_page, printed with context %}
 {% block stage %}
 <header class="stage on-navy" aria-label="The Scope">
   {{ dials(view) }}
@@ -12,18 +13,10 @@
 {% block content %}
   {%- set gross %}{% if sample %}{{ sample_charges_line() }}{% endif %}{% if not imp.fees_available and not charges_known %}{{ gross_line() }}{% endif %}{% endset %}
   {%- set what = notes_what(false, chapter.number == 4, gross|trim)|trim %}
-  <div class="page-label"><p class="label">CHAPTER {{ Figure(chapter.number, "chapter") }} OF 4</p>
-  <details class="page-notes">{{ notes_button(what) }}
-  <div class="page-notes__panel">
-    <p class="page-notes__what body-small">{{ what }}</p>
-    {%- for fact in chapter.facts %}{% with f=facts[fact.key] %}{% include "scope/_ladder.html" %}{% endwith %}{% endfor %}
-    {% include "scope/_ladder_words.html" %}
-    {% if gross|trim %}<div id="before-charges">{{ gross }}</div>{% endif %}
-    {%- if chapter.number == 4 %}
-    {% include "scope/_lineage.html" %}
-    {%- endif %}
-  </div>
-  </details></div>
+  {#- No Notes panel (the founder's ruling of 29 Dec 2026): each fact's marks moved into the opener
+      under its own card; the marks' words, the before-charges lines (#before-charges) and chapter
+      4's file and version into the page's own opener at its foot, word for word. #}
+  <div class="page-label"><p class="label">CHAPTER {{ Figure(chapter.number, "chapter") }} OF 4</p></div>
   <h1 class="title fact__title">{{ chapter.name }}</h1>
   <p class="body">{{ Figure(chapter.facts|length, "facts") }} facts, counted from {% if sample %}the sample file{% else %}your file{% endif %}.</p>
   {% if gross|trim %}<div class="fact__notes">{{ before_charges() }}</div>{% endif %}
@@ -47,7 +40,7 @@
   {%- endif %}
   <div class="story-list">
   {%- for fact in chapter.facts %}
-    {% with number=loop.index, f=facts[fact.key] %}{% include "scope/cards/_state.html" if f.state else "scope/cards/" ~ fact.key ~ ".html" %}{% include "scope/_rung.html" %}{% endwith %}
+    {% with number=loop.index, f=facts[fact.key] %}{% include "scope/cards/_state.html" if f.state else "scope/cards/" ~ fact.key ~ ".html" %}<div class="fx-line">{% include "scope/_rung.html" %}{% call fx(cls="fx--card") %}{% if not f.state %}{{ printed(["scope/cards/" ~ fact.key ~ ".html"]) }}{% endif %}{% include "scope/_ladder.html" %}{% endcall %}</div>{% endwith %}
   {%- endfor %}
   </div>
   {%- if chapter.feedback and not sample %}
@@ -56,4 +49,12 @@
   {%- if next_step %}
   <p class="chapter__next">{{ button(next_step.label, next_step.href) }}</p>
   {%- endif %}
+  {%- call fx_page() %}
+    <p class="fx__what body-small">{{ what }}</p>
+    {% include "scope/_ladder_words.html" %}
+    {% if gross|trim %}<div id="before-charges">{{ gross }}</div>{% endif %}
+    {%- if chapter.number == 4 %}
+    {% include "scope/_lineage.html" %}
+    {%- endif %}
+  {%- endcall %}
 {% endblock %}
