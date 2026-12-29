@@ -542,10 +542,23 @@ def under_drawdown(reading: Reading) -> Row:
 # ---------- Day control ----------
 
 
+def _left_out(n: int) -> Line:
+    """The count of day-level lines a line read in order of exit time leaves out, in the words
+    the ID strip and the held page use (``mx.untimed_words``)."""
+    return Line("day-control-untimed", (_count(n, "contract-days"), f" {mx.untimed_words(n)}"))
+
+
 def day_control(reading: Reading) -> Row:
+    """His usual losing day, over every losing day, and the days he was down more than that at
+    some point, read in order of exit time. That order needs times: a day with any trade the
+    file gave no times is left out of the two counts, and the row says how many such lines it
+    left out. A record with no times at all says so in place of the row (``scope_map``)."""
     by_day: dict[str, list] = defaultdict(list)
     for t in sorted(reading.trips, key=lambda t: (t.exit_ts, t.trip_id)):
         by_day[t.trading_day].append(t)
+    untimed = {d for d, day_trips in by_day.items() if mx.untimed(day_trips)}
+    left_out = mx.untimed(reading.trips)
+    by_day = {d: day_trips for d, day_trips in by_day.items() if d not in untimed}
     low, final = {}, {}
     for day, day_trips in by_day.items():
         running, lowest = Decimal(0), Decimal(0)
@@ -580,11 +593,10 @@ def day_control(reading: Reading) -> Row:
         _count(len(fell), "days", "fell"),
         " of them you finished lower than that.",
     )
-    return Row(
-        "day-control",
-        "Day control",
-        (Line("day-control", parts, sets, Measure(usual, "rupees", "rupees", signed=True)),),
-    )
+    lines = [Line("day-control", parts, sets, Measure(usual, "rupees", "rupees", signed=True))]
+    if left_out:
+        lines.append(_left_out(left_out))
+    return Row("day-control", "Day control", tuple(lines))
 
 
 # ---------- Consistency ----------
