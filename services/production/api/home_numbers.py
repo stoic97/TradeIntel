@@ -24,7 +24,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from markupsafe import Markup
 
-from services.production.api import formatting
+from services.production.api import charges_view, formatting
 from services.production.api import how_you_got_here as how
 from services.production.api import scope_map as SM
 from services.production.ctr.adapters import units
@@ -107,8 +107,10 @@ def _drop(trips, nets) -> dict | None:
 
 
 def charges_of(wf) -> Decimal:
-    """The charges stored with his trades, cut once toward zero as a rupee figure is printed."""
-    return Decimal(formatting.whole(wf.charges)) if wf.included else Decimal(0)
+    """The charges stored with his trades as the charges page prints them (``charges_view.ends``:
+    Before and After charges each cut once, the charges their difference), so every page that
+    prints Before charges and the charges prints the same two."""
+    return charges_view.ends(wf)[1] if wf.included else Decimal(0)
 
 
 def strip(wf, gross: Decimal, charges: Decimal, net: Decimal) -> dict | None:
@@ -145,7 +147,7 @@ def money_line(trips, wf) -> dict | None:
 
 def numbers(trips, nets, wf, gross_only: bool) -> dict:
     """The two columns and the strip; the template computes nothing."""
-    # His whole-period result cut once, Home's Net P&L KPI: Gross is it plus the charges cut once.
+    # His whole-period result cut once, Home's Net P&L KPI: Gross is it plus the charges as printed.
     net = Decimal(formatting.whole(mx.period_result(t.net for t in trips)))
     charged = bool(wf.included)
     charges = charges_of(wf)
