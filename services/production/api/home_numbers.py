@@ -147,7 +147,7 @@ def money_line(trips, wf) -> dict | None:
 
 def numbers(trips, nets, wf, gross_only: bool) -> dict:
     """The two columns and the strip; the template computes nothing."""
-    # His whole-period result cut once, Home's Net P&L KPI: Gross is it plus the charges as printed.
+    # His whole-period result cut once, Home's Net P&L KPI: Gross is it plus the charges cut once.
     net = Decimal(formatting.whole(mx.period_result(t.net for t in trips)))
     charged = bool(wf.included)
     charges = charges_of(wf)
