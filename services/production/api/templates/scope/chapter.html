@@ -40,7 +40,7 @@
   {%- endif %}
   <div class="story-list">
   {%- for fact in chapter.facts %}
-    {% with number=loop.index, f=facts[fact.key] %}{% include "scope/cards/_state.html" if f.state else "scope/cards/" ~ fact.key ~ ".html" %}<div class="fx-line">{% include "scope/_rung.html" %}{% call fx(cls="fx--card") %}{% if not f.state %}{{ printed(["scope/cards/" ~ fact.key ~ ".html"]) }}{% endif %}{% include "scope/_ladder.html" %}{% endcall %}</div>{% endwith %}
+    {% with number=loop.index, f=facts[fact.key] %}{% include "scope/cards/_state.html" if f.state else "scope/cards/" ~ fact.key ~ ".html" %}<div class="fx-line" data-fact="{{ fact.key }}">{% include "scope/_rung.html" %}{% call fx(cls="fx--card") %}{% if not f.state %}{{ printed(["scope/cards/" ~ fact.key ~ ".html"]) }}{% endif %}{% include "scope/_ladder.html" %}{% endcall %}</div>{% endwith %}
   {%- endfor %}
   </div>
   {%- if chapter.feedback and not sample %}

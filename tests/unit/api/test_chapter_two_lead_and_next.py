@@ -115,7 +115,10 @@ def test_the_line_comes_before_the_first_fact():
 
 def test_the_line_comes_after_the_sentence_that_says_rupees_below_are_gross():
     html = chapter_page(2, losing_book("WIDGET"))
-    assert html.index("before brokerage and taxes") < html.index("more per winner.")
+    # The sentence itself is in the page's opener now; its two words, "Before charges", which
+    # open it, stand over the line.
+    assert html.index('href="#before-charges"') < html.index("more per winner.")
+    assert "before brokerage and taxes" in html
 
 
 def test_other_chapters_have_no_such_line():
