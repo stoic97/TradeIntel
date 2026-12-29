@@ -133,6 +133,16 @@ def strip(wf, gross: Decimal, charges: Decimal, net: Decimal) -> dict | None:
     }
 
 
+def money_line(trips, wf) -> dict | None:
+    """Home's one line on the charges, for a record Know your numbers is left off: the strip
+    from the same result and charges the tiles cut, so it says what it would say beside them."""
+    if not trips:
+        return None
+    net = Decimal(formatting.whole(mx.period_result(t.net for t in trips)))
+    charges = charges_of(wf)
+    return strip(wf, net + charges, charges, net)
+
+
 def numbers(trips, nets, wf, gross_only: bool) -> dict:
     """The two columns and the strip; the template computes nothing."""
     # His whole-period result cut once, Home's Net P&L KPI: Gross is it plus the charges cut once.
