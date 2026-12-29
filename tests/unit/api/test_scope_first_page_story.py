@@ -5,44 +5,45 @@ Gate lines 1-4 are pinned here; line 5 is a person's read on staging. Rulings of
 page sums to the result, and every trade list a figure opens ends with a Total line equal to
 that figure; (2) Scope owns the money story, and Home links to it.
 
-Every figure below was worked by hand before the run. A rupee figure is cut toward zero.
+Every figure below was worked by hand before the run. A rupee figure is rounded once, half away
+from zero.
 
 [A] The charged record: three made-up WIDGETOIL option round trips (100 bought at 52.00, sold at
     57.00: gross +500 each), on 30 Sep, 1 Oct and 2 Oct 2024. The two from 1 Oct are priced at
     55.595178 each (worked by hand in tests/unit/charges/test_charges_switched_on.py):
 
       charges      2 x 55.595178                 = 111.190356, printed  ₹111
-      the result   1,500 - 111.190356            = 1,388.809644, printed +₹1,388
-      before them  the result plus the charges, both as printed: 1,388 + 111 = +₹1,499
+      the result   1,500 - 111.190356            = 1,388.809644, printed +₹1,389 (.81, up)
+      before them  the result plus the charges, both as printed: 1,389 + 111 = +₹1,500
       the result is a gain, so no "of every 100 rupees you lost".
 
-    Home's tile: "Charges took ₹111 of your +₹1,388 result ›".
+    Home's tile: "Charges took ₹111 of your +₹1,389 result ›".
 
 [B] Paise, held past the day and closed the same day (no charges):
 
-      held past the day    3 x +100.40   exact +301.20, cut alone +301
-      closed the same day  4 x  -50.45   exact -201.80, cut alone -201
+      held past the day    3 x +100.40   exact +301.20, rounded alone +301
+      closed the same day  4 x  -50.45   exact -201.80, rounded alone -202 (away from zero)
       the result                         exact  +99.40, printed  +99
-      +301 - 201 = +100 is a rupee over the result, so the one part whose cut dropped most
-      toward zero moves a rupee: the same-day part (0.80 dropped; the held part 0.20), to -202.
-      +301 - 202 = +99.
+      +301 - 202 = +99, the result, so no part moves.
 
-      held 3 x +0.40 (+1.20, cut alone +1), same day 2 x -0.40 (-0.80, cut alone 0): the result
-      +0.40 prints 0, a rupee under +1 + 0, so the same-day part moves to -1: +1 - 1 = 0.
+      held 3 x +0.20 (+0.60, rounded alone +1), same day 2 x -0.15 (-0.30, rounded alone 0):
+      the result +0.30 prints 0, a rupee under +1 + 0, so the part whose rounding moved it
+      furthest up gives the rupee back: the held part (up 0.40; the same-day part down 0.30),
+      to 0. 0 + 0 = 0.
 
       With 1.30 charged on each of the seven trades (each trade's own figure is after them):
       charges 9.10, printed 9; the result +99; before them +99 + 9 = +108.
 
       The list of every trade totals the result as printed, +99, not the sum of its trades each
-      cut on its own day (3 x +100 + 4 x -50 = +100).
+      rounded on its own day (3 x +100 + 4 x -50 = +100).
 
 [C] Two books in paise, each trade on its own day:
 
-      Crude options  20 x -0.33   exact -6.60, cut alone -6
-      NIFTY options  20 x -0.33   exact -6.60, cut alone -6
-      the result                  exact -13.20, printed -13; -6 - 6 = -12 is a rupee short, so
-      the earlier book on a tie takes it: Crude options -7, NIFTY options -6.
-      Crude's list totals -7 (its row), not its own cut of -6.
+      Crude options  20 x -0.33   exact -6.60, rounded alone -7 (away from zero)
+      NIFTY options  20 x -0.33   exact -6.60, rounded alone -7
+      the result                  exact -13.20, printed -13; -7 - 7 = -14 is a rupee over, so
+      the earlier book on a tie gives it back: Crude options -6, NIFTY options -7.
+      Crude's list totals -6 (its row), not its own rounding of -7.
 """
 
 from __future__ import annotations
@@ -210,9 +211,9 @@ def test_a_charged_record_reads_before_charges_and_charges_to_the_result(charged
     said = words(money)
     assert re.findall(r'data-money="([^"]+)"', money) == ["before", "charges", "result"]
     # [A], by hand
-    assert "Charges took ₹111. Before them, your trades made ₹1,499." in said
+    assert "Charges took ₹111. Before them, your trades made ₹1,500." in said
     assert re.search(
-        r"Before charges \+₹1,499 Charges, calculated −₹111 Your result \+₹1,388", said
+        r"Before charges \+₹1,500 Charges, calculated −₹111 Your result \+₹1,389", said
     ), said
     assert '<details class="home-charges">' not in html  # the old pill above the result is gone
 
@@ -338,8 +339,8 @@ def test_the_held_and_same_day_parts_add_up_to_the_result_as_printed():
 
 
 def test_parts_whose_own_cuts_miss_a_result_of_nothing_move_to_it():
-    rows = _rows(_money(["0.40"] * 3, ["-0.40"] * 2)[2])  # [B], second record
-    assert (rows["result"], rows["held"], rows["same-day"]) == (Decimal(0), Decimal(1), Decimal(-1))
+    rows = _rows(_money(["0.20"] * 3, ["-0.15"] * 2)[2])  # [B], second record
+    assert (rows["result"], rows["held"], rows["same-day"]) == (Decimal(0), Decimal(0), Decimal(0))
 
 
 def test_before_charges_and_the_charges_come_to_the_result_as_printed():
@@ -372,8 +373,8 @@ def _books():
 
 def test_each_book_opens_a_list_whose_total_is_its_row():
     ctx = SF.record_context(_books())  # [C]
-    assert TL.listing("risk", ctx, {"book": "Crude options"}, {})["net_total"] == Decimal(-7)
-    assert TL.listing("risk", ctx, {"book": "NIFTY options"}, {})["net_total"] == Decimal(-6)
+    assert TL.listing("risk", ctx, {"book": "Crude options"}, {})["net_total"] == Decimal(-6)
+    assert TL.listing("risk", ctx, {"book": "NIFTY options"}, {})["net_total"] == Decimal(-7)
 
 
 def _no_averages(html: str) -> str:
@@ -453,7 +454,7 @@ def test_homes_money_tile_is_one_line_that_opens_where_the_money_went(charged):
     tile = re.search(r'<a class="hs-spot[^"]*" href="([^"]+)">(.*?)</a>', html, re.S)
     assert tile is not None
     assert tile[1] == "/mirror#money"
-    assert words(tile[2]) == "Charges took ₹111 of your +₹1,388 result ›"  # [A]
+    assert words(tile[2]) == "Charges took ₹111 of your +₹1,389 result ›"  # [A]
     assert "hs-wf" not in html  # the money trio is said once, on Scope
 
 

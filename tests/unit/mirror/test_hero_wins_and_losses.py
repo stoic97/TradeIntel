@@ -19,7 +19,8 @@ same-day WIDGETOIL option trades, one book. Counted by hand from the JSON:
     level 2, in neither count; decided 38
     win rate 6 / 38 = 15.79, shown 16 of 100
     break-even 937.50 / (833.33 + 937.50) = 52.94, shown 53 of 100; gap 53 - 16 = 37
-    average winner needed 30,000 / 6 = 5,000; 5,000 - 833.33 = 4,166.67, cut to ₹4,166
+    average winner needed 30,000 / 6 = 5,000; 5,000 - 833.33 = 4,166.67, rounded half away
+    from zero: ₹4,167
     losers past ₹1,000: 8 of the 40 trades (20 of 100), 52 of every 100 rupees lost
     losers closed within 5 minutes: 8 of 32 (25 of 100); winners: 0 of 6
 No block prints two rupee sides, so the aha is the first block that compares (B3): the book's
@@ -120,11 +121,11 @@ def test_it_opens_on_one_aha_the_first_block_that_compares(client):
     # B3: no block prints two rupee sides with enough trades, so the first block that compares.
     assert 'href="#hero-even-1"' in aha
     # The aha is a figure and a sentence from his file (home standard B3): the block's own line,
-    # then its "more per winner". By hand: 16 of 100, needs 53, 37 more; ₹4,166 more per winner.
+    # then its "more per winner". By hand: 16 of 100, needs 53, 37 more; ₹4,167 more per winner.
     assert text(aha) == (
         f"{BOOK}: your win rate against break-even "
         "16 of 100 · needs 53 of 100 · 37 more winners in every 100 "
-        "₹4,166 more per winner"
+        "₹4,167 more per winner"
     )
 
 
@@ -153,15 +154,15 @@ def test_the_frame_fills_its_parts_in_the_gates_order(client):
 
 def test_the_gap_to_break_even_is_the_pages_own_lines(client):
     said = text(section(client.get(HERO).text, 'data-hero-part="aha"'))  # said once, in the aha
-    # By hand (module docstring): 16 of 100, needs 53 of 100, 37 more; ₹4,166 more per winner.
+    # By hand (module docstring): 16 of 100, needs 53 of 100, 37 more; ₹4,167 more per winner.
     assert "16 of 100 · needs 53 of 100 · 37 more winners in every 100" in said
-    assert "₹4,166 more per winner" in said
+    assert "₹4,167 more per winner" in said
     math = fact_page("math")  # the same 40 trades, as the wins-and-losses page prints them
     wins_gap_line = page_line(math, "body", BOOK)
     assert wins_gap_line == f"{BOOK} 16 of 100 · needs 53 of 100 · 37 more winners in every 100"
     assert wins_gap_line.removeprefix(f"{BOOK} ") in said
     carry = text(section(math, 'class="numbers-to-carry'))
-    assert "₹4,166 more per winner" in carry
+    assert "₹4,167 more per winner" in carry
 
 
 def test_the_biggest_losers_are_the_pages_own_line(client):

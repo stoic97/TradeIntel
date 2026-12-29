@@ -76,15 +76,14 @@ def rupee(written: str) -> Decimal:
 
 # ---------- one trade, one figure ----------
 #
-# 1 Sep 2026, in the order the trades opened and closed:
-#   A  09:15 to 10:38  +123.50   running +123.50, printed +₹123
-#   B  11:00 to 11:30   −50.00   running  +73.50, printed  +₹73
+# 1 Sep 2026, in the order the trades opened and closed (each figure rounded once, half away from
+# zero):
+#   A  09:15 to 10:38  +123.50   running +123.50, printed +₹124
+#   B  11:00 to 11:30   −50.00   running  +73.50, printed  +₹74
 #   C  12:00 to 12:30    +0.50   running  +74.00, printed  +₹74
-# The day +74.00, printed +₹74. Each trade cut on its own: +₹123, −₹50, ₹0 = ₹73, a rupee short.
-# Before: the list gave that rupee to the largest remainder (A and C tie at 0.50, the earlier
-# takes it), so A read +₹124 in the list and +₹123 everywhere else; C read +₹0.50 on its Journal
-# card and ₹0 in the list. Now each trade is the step between the printed running results
-# either side of it: A +₹123 (0 to 123), B −₹50 (123 to 73), C +₹1 (73 to 74), on every page.
+# The day +74.00, printed +₹74. Each trade rounded on its own: +₹124, −₹50, +₹1 = ₹75, a rupee
+# over. Each trade is the step between the printed running results either side of it: A +₹124
+# (0 to 124), B −₹50 (124 to 74), C ₹0 (74 to 74), on every page.
 # 2 Sep 2026: three trades of −10.00, so the record has two days and two Journals.
 DAY = "2026-09-01"
 TRADES = [
@@ -95,7 +94,7 @@ TRADES = [
     ("E", "2026-09-02T10:30", "2026-09-02T10:40", "-10.00"),
     ("F", "2026-09-02T11:30", "2026-09-02T11:40", "-10.00"),
 ]
-SAID = {"A": D(123), "B": D(-50), "C": D(1)}  # each trade's one figure, by hand
+SAID = {"A": D(124), "B": D(-50), "C": D(0)}  # each trade's one figure, by hand
 LOGIN = "one-figure"
 
 
@@ -230,8 +229,8 @@ def test_the_day_pages_list_prints_each_trade_as_the_chart_does(seeded):
     tabled = _table_rows(html)
     assert {k: listed[OPENED[k]] for k in SAID} == SAID, listed
     assert {k: tabled[CLOSED[k]] for k in SAID} == SAID, tabled
-    # The caption's best is A's running result, A alone: the same +₹123.
-    assert re.search(r"Up ₹123 at 10:38 at best", text(html)), text(html)[:800]
+    # The caption's best is A's running result, A alone: the same +₹124.
+    assert re.search(r"Up ₹124 at 10:38 at best", text(html)), text(html)[:800]
     # The list still adds up to the day's total as printed (1140).
     head = re.search(r'<div class="trades__title">(.*?)</div>', html, re.DOTALL).group(1)
     assert rupee(text(head).split("·")[-1]) == D(74) == sum(listed.values())
@@ -239,7 +238,7 @@ def test_the_day_pages_list_prints_each_trade_as_the_chart_does(seeded):
 
 def test_the_worst_days_fact_prints_the_first_trade_as_the_day_page(seeded):
     body = text(seeded.get("/mirror/fact/worst-days").text)
-    assert re.search(r"First trade \+₹123, then 2 more trades", body), body[:1500]
+    assert re.search(r"First trade \+₹124, then 2 more trades", body), body[:1500]
 
 
 def _journal_id(engine) -> int:
@@ -275,15 +274,13 @@ def test_the_journal_prints_each_trade_as_the_day_page(seeded, engine):
 # ---------- Home's group line beside its books ----------
 #
 # Three books of 20 trades each (a chip of its own needs 20), all ₹0 but one:
-#   NIFTY options      one +10.50   book +10.50, cut +₹10
-#   BANKNIFTY options  one +20.50   book +20.50, cut +₹20
-#   Stocks and ETFs    one  +5.00   book  +5.00, cut  +₹5
-# The record +36.00, printed +₹36. Before: the split was allocated on its own (options +31.00 =
-# +₹31, others +₹5) and each book chip printed its own cut, so the option books read ₹30 beside
-# "Option trades +₹31", and the chips ₹35 beside All's +₹36. Now the books are the parts of the
-# record (1140's printed_parts: cuts 10, 20, 5 are a rupee short; NIFTY and BANKNIFTY tie at 0.50
-# and the earlier book, NIFTY, takes it): +₹11, +₹20, +₹5. The option trades line is their sum,
-# +₹31, and stocks, ETFs and futures +₹5.
+#   NIFTY options      one +10.50   book +10.50, its own rounding +₹11 (half away from zero)
+#   BANKNIFTY options  one +20.50   book +20.50, its own rounding +₹21
+#   Stocks and ETFs    one  +5.00   book  +5.00, its own rounding  +₹5
+# The record +36.00, printed +₹36. Each book printing its own rounding would read ₹37 beside
+# All's +₹36. The books are the parts of the record (printed_parts: 11, 21, 5 are a rupee over;
+# NIFTY and BANKNIFTY tie, each rounded up by 0.50, and the earlier book, NIFTY, gives it back):
+# +₹10, +₹21, +₹5. The option trades line is their sum, +₹31, and stocks, ETFs and futures +₹5.
 
 
 def _trip(tid: str, day: int, net: str, symbol: str, option: bool) -> mx.Trip:
@@ -375,7 +372,7 @@ def test_homes_group_lines_are_their_books_as_printed(home):
         for b in ("nifty-options", "banknifty-options", "stocks-and-etfs")
     }
     assert _whole(page) == D(36)
-    assert books == {"nifty-options": D(11), "banknifty-options": D(20), "stocks-and-etfs": D(5)}, (
+    assert books == {"nifty-options": D(10), "banknifty-options": D(21), "stocks-and-etfs": D(5)}, (
         books
     )
     assert sum(books.values()) == _whole(page)  # the books still add up to the record (1140)
@@ -387,7 +384,7 @@ def test_the_verdict_sentence_and_scope_home_print_the_same_books(home):
     # in one line, no longer its two groups; Your books' rows still add up to it.
     page = read_home(home)
     books = page["rows"]
-    assert books == {"NIFTY options": D(11), "BANKNIFTY options": D(20), "Stocks and ETFs": D(5)}, (
+    assert books == {"NIFTY options": D(10), "BANKNIFTY options": D(21), "Stocks and ETFs": D(5)}, (
         books
     )
     assert page["headline"] == sum(books.values()) == D(36)
@@ -397,13 +394,13 @@ def test_the_verdict_sentence_and_scope_home_print_the_same_books(home):
 #
 # Pawan's ruling on 1167 (comment 17888): "One trade, one printed figure, on every surface that
 # names it." X is the trade. 2 Mar 2026, by the time each trade closed:
-#   P  opened 10:00, closed 10:05    +0.50   running   +0.50, printed    ₹0
+#   P  opened 10:00, closed 10:05    +0.50   running   +0.50, printed   +₹1 (half away from zero)
 #   X  opened 09:15, closed 10:38  +123.50   running +124.00, printed +₹124
 #   L  opened 11:00, closed 11:30  −500.00   running −376.00, printed −₹376
-# X's one figure is the step from ₹0 to +₹124: +₹124 (its own cut would be +₹123). X opened
+# X's one figure is the step from +₹1 to +₹124: +₹123 (its own rounding would be +₹124). X opened
 # first, so it is the worst day's "first trade" (worst-days fact, reveal); it is the best trade
 # (money fact's best five); it opened in the 09:00 hour without P, so a list grouped by hour that
-# rounded within its group would print it +₹123. 3 Mar 2026: three trades of −10.00.
+# rounded within its group would print it +₹124. 3 Mar 2026: three trades of −10.00.
 # Every list's total is the sum of its trades as printed.
 EVERY_DAY = "2026-03-02"
 EVERY = [
@@ -414,7 +411,7 @@ EVERY = [
     ("R", "2026-03-03T10:30", "2026-03-03T10:40", "-10.00"),
     ("S", "2026-03-03T11:30", "2026-03-03T11:40", "-10.00"),
 ]
-X_FIGURE = D(124)
+X_FIGURE = D(123)
 
 
 def _trade_rows(html: str) -> list[tuple[str, str, Decimal]]:

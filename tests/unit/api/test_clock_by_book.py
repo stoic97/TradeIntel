@@ -178,9 +178,10 @@ def test_per_trade_names_nothing_when_the_largest_hour_is_also_largest_per_trade
 
 
 def test_per_trade_names_nothing_when_the_two_read_the_same_in_whole_rupees():
-    """-137.50 and -137.20 both print as -₹137, and "larger" would read as a mistake."""
+    """-137.40 and -137.20 both print as -₹137 (each under half a rupee past 137), and "larger"
+    would read as a mistake."""
     base = [t for t in TRIPS if t.symbol == "WIDGETOIL" and t.entry_ts.hour == 20][:30]
-    first = [replace(t, net=Decimal("-137.50")) for t in base]  # 30 trades, -4,125 at 20:00
+    first = [replace(t, net=Decimal("-137.40")) for t in base]  # 30 trades, -4,122 at 20:00
     second = [
         replace(t, net=Decimal("-137.20"), entry_ts=t.entry_ts.replace(hour=21)) for t in base
     ]
@@ -231,7 +232,8 @@ def test_the_headline_names_the_hour_as_what_happened():
     # A loss is "costliest hour" since 1030, on the page's head and on each book's own line;
     # "largest result" stays for a gain.
     assert "Your costliest hour: −₹5,500 at 20:00, in WIDGETOIL options." in PAGE
-    assert "Its costliest hour: −₹5,500 at 20:00, over 40 trades, −₹137 per trade." in PAGE
+    # -5,500 over 40 trades = -137.50 a trade: half way, away from zero, -₹138.
+    assert "Its costliest hour: −₹5,500 at 20:00, over 40 trades, −₹138 per trade." in PAGE
     assert "Its largest result in one hour: −" not in PAGE
     assert (
         "Its largest result in one hour: +₹3,000 at 10:00, over 30 trades, +₹100 per trade." in PAGE
@@ -280,7 +282,7 @@ def test_an_hidden_win_rate_is_a_dash_not_a_zero():
 def test_the_arithmetic_is_said_where_a_large_total_is_not_largest_per_trade():
     assert (
         "Per trade, 21:00 is larger: −₹4,500 over 30 trades is −₹150 per trade. "
-        "The 20:00 hour's −₹5,500 is spread over 40 trades, which is −₹137 per trade."
+        "The 20:00 hour's −₹5,500 is spread over 40 trades, which is −₹138 per trade."
     ) in PAGE
 
 

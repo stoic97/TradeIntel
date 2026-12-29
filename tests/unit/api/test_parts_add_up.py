@@ -1,16 +1,16 @@
 """TICKET-1140: printed rupee parts add up to the printed total beside them, to the rupee.
 
-Found in train-3 UAT (1 Dec 2026): each figure was cut to whole rupees on its own, so the parts
+Found in train-3 UAT (1 Dec 2026): each figure was rounded to whole rupees on its own, so the parts
 printed beside a total could miss it by a rupee. Home's split (option trades, and stocks, ETFs
 and futures) beside the card's result; Home's biggest drop beside the high it fell from and
 the lowest it reached; a day's trades beside that day's total.
 
 The rule is ``formatting.printed_parts``: the total is rounded once and prints as it does
-anywhere else; each part prints as its own cut, and when the cuts miss the total the fewest parts
-move a rupee each toward it, largest remainder first. One part between two printed values (a drop
+anywhere else; each part prints as its own rounding (once, half away from zero), and when those
+miss the total the fewest parts move a rupee each toward it, largest remainder first. One part between two printed values (a drop
 between a high and the lowest, a trade between two running results) is their difference.
 
-Every record here is made up, with halves that a cut takes each way, and every figure is read
+Every record here is made up, with halves that a rounding takes each way, and every figure is read
 off the rendered page, never off a view's dict. Worked by hand in the comments.
 """
 
@@ -58,28 +58,29 @@ def trip(tid: str, opened: str, closed: str, net: str, option: bool = True) -> m
     )
 
 
-# Home's split. Option trades +0.50 and +2.00 = +2.50, cut alone +₹2; the ETF +1.50, cut alone
-# +₹1; the whole record +4.00, +₹4. Cut each on its own, the split read +₹2 and +₹1 = ₹3 beside
-# +₹4. The cuts miss by a rupee; both dropped 0.50, a tie the earlier part takes, so the split
-# prints +₹3 and +₹1.
+# Home's split. Option trades +0.50 and +2.00 = +2.50, rounded alone +₹3 (half away from zero);
+# the ETF +1.50, rounded alone +₹2; the whole record +4.00, +₹4. Rounded each on its own, the split
+# would read +₹3 and +₹2 = ₹5 beside +₹4. Both were rounded up by 0.50, a tie the earlier part
+# gives back, so the split prints +₹2 and +₹2.
 SPLIT = [
     trip("o1", "2026-03-02T09:30", "2026-03-02T09:50", "0.50"),
     trip("o2", "2026-03-02T10:30", "2026-03-02T10:50", "2.00"),
     trip("e1", "2026-03-03T09:30", "2026-03-03T14:00", "1.50", option=False),
 ]
 
-# The card's drop. Up +100.50 (his high, cut +₹100), then -201.00 to -100.50 (his lowest, cut
-# -₹100): a drop of 201.00. Cut on its own it printed -₹201 "from +₹100" with the lowest at
-# -₹100, a rupee more than the two figures it sits between. Printed as their difference: -₹200.
+# The card's drop. Up +100.50 (his high, +₹101, half away from zero), then -201.00 to -100.50 (his
+# lowest, -₹101): a drop of 201.00. Rounded on its own it would print -₹201 "from +₹101" with the
+# lowest at -₹101, a rupee less than the two figures it sits between. Printed as their
+# difference: 101 - (-101) = -₹202.
 DROP = [
     trip("a", "2026-03-02T09:30", "2026-03-02T09:50", "100.50"),
     trip("b", "2026-03-02T10:30", "2026-03-02T10:50", "-201.00"),
 ]
 
-# A day's trades: three of +0.50, the day +1.50, cut +₹1. Each trade alone keeps its paise
-# (+₹0.50), and three of them read ₹1.50 beside a day of +₹1. In the list and in "The day as
+# A day's trades: three of +0.50, the day +1.50, +₹2 (half away from zero). Each trade alone
+# rounds to +₹1, and three of them read ₹3 beside a day of +₹2. In the list and in "The day as
 # numbers" alike (one figure per trade, 1167), each trade sits between two printed running
-# results (₹0, +₹1, +₹1): ₹0, +₹1, ₹0.
+# results (0.50 -> +₹1, 1.00 -> +₹1, 1.50 -> +₹2): +₹1, ₹0, +₹1.
 DAY = [
     trip("d1", "2026-03-04T09:30", "2026-03-04T09:40", "0.50"),
     trip("d2", "2026-03-04T10:30", "2026-03-04T10:40", "0.50"),
@@ -135,15 +136,16 @@ def drawn_from(demo, monkeypatch, record):
     return demo
 
 
-# ---------- Home's Net P&L, the record cut once ----------
+# ---------- Home's Net P&L, the record rounded once ----------
 # TICKET-1362: Home's split card and its verdict sentence left Home (the report keeps the
 # sentence and its split: test_one_trade_one_figure reads them on /mirror). Now Account
-# progress's Net P&L is his whole-period result cut once (mx.period_result), the figure Scope's
-# dial and After charges print. Worked by hand: 0.50 + 2.00 + 1.50 = 4.00 -> +4 (each trade cut
-# along its day and added up would read 0 + 2 + 1 = 3).
+# progress's Net P&L is his whole-period result rounded once (mx.period_result), the figure
+# Scope's dial and After charges print. Worked by hand: 0.50 + 2.00 + 1.50 = 4.00 -> +4 (each
+# trade rounded along its day and added up would read 1 + 2 + 2 = 5: 2 Mar runs 0.50 -> 1 and
+# 2.50 -> 3, 3 Mar 1.50 -> 2).
 
 
-def test_homes_net_pnl_is_the_record_cut_once(demo, monkeypatch):
+def test_homes_net_pnl_is_the_record_rounded_once(demo, monkeypatch):
     body = text(drawn_from(demo, monkeypatch, SPLIT).get("/").text)
     net = re.search(r"Net P&L\s*(?:ⓘ\s*)?(" + MONEY.pattern + ")", body)
     assert net and rupee(net.group(1)) == D(4), body[:600]
@@ -161,7 +163,7 @@ def test_the_biggest_drop_is_the_high_less_the_lowest_as_printed(demo, monkeypat
     drop = figure_after("Biggest drop" + tile, "Biggest drop")
     high = figure_after(tile, "from")
     lowest = figure_after(body, ", low")
-    assert (high, lowest) == (D(100), D(-100)), body
+    assert (high, lowest) == (D(101), D(-101)), body
     assert high - lowest == -drop, (high, lowest, drop)
 
 
@@ -186,7 +188,7 @@ def test_a_days_trades_add_up_to_its_total_on_the_day_page(demo, monkeypatch):
     groups = day_groups(html)
     assert len(groups) == 1 and len(groups[0][1]) == 3, groups
     total, rows = groups[0]
-    assert total == D(1)
+    assert total == D(2)
     assert sum(rows) == total, (rows, total)
 
 
@@ -203,7 +205,7 @@ def test_the_day_as_numbers_adds_up_to_its_running_result(demo, monkeypatch):
     ]
     results = [rupee(r[2]) for r in rows]
     running = [rupee(r[3]) for r in rows]
-    assert running[-1] == D(1)
+    assert running[-1] == D(2)
     before = D(0)
     for result, after in zip(results, running, strict=True):
         assert result == after - before, (results, running)

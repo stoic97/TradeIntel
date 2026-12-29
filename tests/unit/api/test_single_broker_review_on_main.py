@@ -40,7 +40,16 @@ BANKNIFTY put, 30 bought at 170.00 and sold at 155.00, before charges -450:
     charges 58.4272315, after charges -508.4272315
 
 Before charges -190. Charges 121.53718634. After charges -311.53718634.
-The page cuts to whole rupees: -190, 121 and -311.
+The page rounds each rupee figure once, half away from zero: -190 and -312 (.537 is past half),
+and the charges are Before less After as printed, -190 - (-312) = 122 (121.537 rounds to 122 too).
+Each trade is on its own day, so each day prints its trade: NIFTY +196.89 is +197, BANKNIFTY's
+day -508.43 is -508. Printed as parts of the result -312 (held past the day and closed the same
+day; the two books under Other options), each rounds to -508 and +197 = -311, a rupee short, so
+the part whose rounding moved it furthest the other way gives one: BANKNIFTY (-508.43 went up
+by 0.43, NIFTY's +196.89 by 0.11) prints -509, and -509 + 197 = -312.
+Changed by hand in the snapshot, from this working, for the rounding: -311 is -312, 121 is 122,
+and BANKNIFTY's part -508 is -509 (held past the day, and its book row twice); its worst day
+stays -508; "39 of every 100" holds (122 x 100 / 312 = 39.1).
 
 Scope's first page as one story (rikk, 26 Dec 2026) changes both reviews' first page on purpose,
 so the snapshot was taken again on that branch, every new figure read against the working above:
@@ -141,7 +150,7 @@ def test_the_zerodha_files_result_is_the_hand_worked_one(client, engine):
         assert sum((t.fees for t in trips), Decimal(0)) == Decimal("121.53718634")
         assert sum((t.net for t in trips), Decimal(0)) == Decimal("-311.53718634")
     page = client.get("/mirror").text
-    for figure in ("₹121", "−₹190", "−₹311"):
+    for figure in ("₹122", "−₹190", "−₹312"):
         assert figure in _figures(page)
 
 

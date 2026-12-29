@@ -5,12 +5,13 @@ The history is the synthetic one in test_journals_worth_writing, worked by hand 
     All option trades. TICKET-1111: every figure is after the trade's charges (the arithmetic is
     in the header of tests/helpers/journals_worth_writing.py). The ten days come to
     -9.69 -139.56 -299.40 -339.36 -499.20 -539.16 -285.16 -258.83 +0.30 -9.69 = -2,379.75, across
-    27 trades: designed gross -886 less 27 trades' charges of 1,493.75, shown as 2,379 (cut
-    toward zero). Gross, with the five trades the fixture changed, it is -886. 14 Feb alone,
-    the file's last day, is 2 x (50 - 54.84) = -9.69, shown as 9.
+    27 trades: designed gross -886 less 27 trades' charges of 1,493.75, shown as 2,380 (rounded
+    once, half away from zero: .75 is over half). Gross, with the five trades the fixture
+    changed, it is -886. 14 Feb alone, the file's last day, is 2 x (50 - 54.84) = -9.69, shown
+    as 10 (.69, away from zero).
 
     The three days to look at: 11 Feb 2025 (longest run, 5 trades, -285.16), 12 Feb 2025 (busiest,
-    6 trades, -258.83), 10 Feb 2025 (the worst day, 2 trades, -539.16).
+    6 trades, -258.83, shown -259), 10 Feb 2025 (the worst day, 2 trades, -539.16).
 """
 
 from __future__ import annotations
@@ -114,9 +115,9 @@ def test_your_edge_opens_the_screen_the_scopes_start_here_opens(client, monkeypa
     hero = re.search(r'href="(/scope/hero/[^"]+)"', card).group(1)
     assert f'href="{hero}"' in _card(client)
     # The report still leads with the verdict. Changed by hand (Scope's first page as one story,
-    # 26 Dec 2026): the result in one line, the same -2,379 of this all-options record.
+    # 26 Dec 2026): the result in one line, the same -2,380 of this all-options record.
     lead = re.search(r"<h1[^>]*>(.*?)</h1>", scope, flags=re.DOTALL).group(1)
-    assert _readable(lead) == "Your trades lost ₹2,379."
+    assert _readable(lead) == "Your trades lost ₹2,380."
 
 
 def test_home_still_goes_to_the_report(client):
@@ -168,7 +169,7 @@ def test_the_three_days_are_the_ones_the_report_named_in_its_order(client):
     ("index", "why", "trades", "rupees"),
     [
         (0, "Your longest losing run: 4 losses in a row", 5, "−₹285"),
-        (1, "Your busiest day: 6 trades", 6, "−₹258"),
+        (1, "Your busiest day: 6 trades", 6, "−₹259"),
         (2, "This was one of your five worst days", 2, "−₹539"),
     ],
 )
@@ -254,6 +255,6 @@ def test_a_record_with_no_journal_yet_has_its_net_and_no_empty_list(engine):
     signed_in = sign_up(TestClient(create_app()), engine, "HOME-3", "home-3")
     _upload(signed_in, one_day)
     body = signed_in.get("/").text
-    assert re.search(r'hs-kpi__fig num num--loss">−₹9<', body)
+    assert re.search(r'hs-kpi__fig num num--loss">−₹10<', body)  # -9.69, above
     assert "Days worth a look" not in body
     assert "Latest Journals" not in body

@@ -15,9 +15,9 @@ def test_prose_and_the_pages_write_the_same_figure(amount):
     assert prose._rupees(amount) == formatting.rupees(Decimal(amount))
 
 
-def test_a_total_is_cut_not_rounded_and_grouped_the_indian_way():
-    assert prose._rupees("-1235.50") == "−₹1,235"
-    assert prose._rupees("-123456.75") == "−₹1,23,456"
+def test_a_total_is_rounded_once_half_away_from_zero_and_grouped_the_indian_way():
+    assert prose._rupees("-1235.50") == "−₹1,236"  # half way: away from zero
+    assert prose._rupees("-123456.75") == "−₹1,23,457"  # past half: the nearer rupee
 
 
 def test_a_date_in_a_sentence_is_the_one_format():
