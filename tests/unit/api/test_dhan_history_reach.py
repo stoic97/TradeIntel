@@ -8,6 +8,8 @@ Every file, fill and token here is made up; a fake Dhan stands in for Dhan.
 
 from __future__ import annotations
 
+from markupsafe import escape
+
 from services.production.api import dhan_reach, formatting
 from tests.helpers.dhan_fake import CLEAN_AS_API, FakeDhan, made_up_token
 from tests.helpers.dhan_joined_files import global_file
@@ -17,7 +19,8 @@ from tests.helpers.upload import upload
 DHAN_ID = "1000000001"
 EARLIEST = "2026-10-14"  # CLEAN_AS_API: four fills, all on 14 Oct 2026
 SAID = dhan_reach.REACH.format(day=formatting.day(EARLIEST))
-EARLIER = dhan_reach.EARLIER.format(day=formatting.day(EARLIEST))
+# As the page writes it, escaped.
+EARLIER = str(escape(dhan_reach.EARLIER.format(day=formatting.day(EARLIEST))))
 
 # One Global row on 16 Sep 2026, before the first day Dhan gives: WIDGETOIL 5000 CE (19 Nov), 100
 # units bought 5200.00 and sold 5215.00, Dhan's charges 5.00 + 0.90 + 2.00 + 0.01 + 0.09 + 2.00 +
@@ -60,7 +63,7 @@ def test_after_a_sync_both_pages_name_the_earliest_day_and_the_way_to_earlier_ye
     for page in (landed, account):
         assert SAID in page
         assert EARLIER in page
-        assert f'href="{dhan_reach.EARLIER_HREF}"' in page
+        assert f'href="{escape(dhan_reach.EARLIER_HREF)}"' in page
 
 
 def test_a_global_file_covering_earlier_days_hides_the_line_but_keeps_the_day(client):

@@ -265,8 +265,11 @@ def _fetcher(
         trades = client.trades(
             start, _today(), budget=budget, on_page=lambda n: progress(pulling(n))
         )
+        came = _what_came(trades)
         if told is not None:
-            told["fetched"] = _what_came(trades)
+            told["fetched"] = came
+        if came[1] is not None:
+            bc.note_fetched_from(sess, trader, BROKER, came[1])
         progress(PULLED)
         fetched = dt.to_tradebook(trades)
         content = dt.record_text(earlier, fetched, from_day=start).encode()
