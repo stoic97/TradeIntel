@@ -25,17 +25,14 @@ import importlib.util
 import re
 from decimal import Decimal as D
 
-import pytest
 from sqlalchemy import select
 
 from services.production.ctr.intake import persist
 from services.production.ctr.intake import pipeline as pl
 from services.production.db import models as m
 from services.production.db.session import make_session
-from tests.helpers.upload import upload_client, upload_engine
+from tests.helpers.charges_dhan import DHAN, dhan, plan, store, trade
 
-DHAN = "Date,Time,Name,Buy/Sell,Order,Exchange,Segment,Quantity/Lot,Trade Price,Trade Value,Status"
-CONTRACT = "WIDGETOIL 17 OCT 6950 CALL"
 ONE = {
     "BROKERAGE": D(40),
     "CTT": D("2.85"),
@@ -57,54 +54,6 @@ def waterfall():
 def table():
     assert hasattr(m, "TripCharge"), "no trip_charge table in models"
     return m.__dict__["TripCharge"]
-
-
-def trade(day: str, sold: str = "57.00", at: str = "10") -> list[str]:
-    value = D(sold) * 100
-    return [
-        f"{day},{at}:00:00,{CONTRACT},BUY,INTRADAY,MCX,Commodity,100,52.00,5200.00,Traded",
-        f"{day},{at}:30:00,{CONTRACT},SELL,INTRADAY,MCX,Commodity,100,{sold},{value:.2f},Traded",
-    ]
-
-
-def dhan(*days: str, sold: str = "57.00") -> str:
-    rows = [r for d in days for r in trade(d, sold)]
-    return "\n".join([DHAN, *rows]) + "\n"
-
-
-def plan(text: str, charges: pl.ChargesInput | None) -> pl.ImportPlan:
-    return pl.plan_import(
-        text,
-        context=pl.ImportContext(
-            trader_id="t", source_account="A", code_version="test", charges=charges
-        ),
-    )
-
-
-@pytest.fixture()
-def engine():
-    return upload_engine()
-
-
-@pytest.fixture()
-def client(engine):
-    return upload_client(engine)
-
-
-def store(engine, text: str, charges: pl.ChargesInput | None, sha: str = "a") -> int:
-    with make_session(engine) as sess:
-        trader = sess.scalars(select(m.Trader)).first()
-        imp = persist.write_plan(
-            sess,
-            trader=trader,
-            plan=plan(text, charges),
-            raw_sha256=sha * 64,
-            original_name="made-up.csv",
-            stored_path="x",
-            size=len(text),
-        )
-        sess.commit()
-        return imp.id
 
 
 def page(client) -> str:
@@ -172,18 +121,22 @@ def test_the_steps_add_up_exactly_in_decimals(client, engine):
 
         trips, _ = loader.load_for(sess, trader, imp)
         got = wf.build(wf.load(sess, trader, imp), trips)
-    assert got.before == D(1000)  # two priced trades, 500 each
+    # Every closed trade, 500 each: two priced, one before the rate table with no charge.
+    assert got.before == D(1500)
     assert {s.key: s.amount for s in got.steps} == {k: 2 * v for k, v in ONE.items()}
     # Exact in Decimals: a page rounds each figure to the rupee, so a shown sum can be 1 off.
     assert got.before - sum((s.amount for s in got.steps), D(0)) == got.after
-    assert got.after == D(1000) - 2 * CHARGED
+    assert got.after == D(1500) - 2 * CHARGED
     assert got.left_out == 1 and len(got.included) == 2
 
 
-def test_a_trade_before_the_rate_table_is_left_out_and_counted(client, engine):
+def test_a_trade_before_the_rate_table_has_no_charge_and_is_counted(client, engine):
     store(engine, dhan("2024-09-30", "2024-10-01"), pl.ChargesInput())
     html = page(client)
-    assert "1 trade is not in this: its result is before charges." in re.sub(r"<[^>]+>", "", html)
+    assert (
+        "1 trade has no calculated charge: Before and After charges count it with no charge "
+        "taken off."
+    ) in re.sub(r"<[^>]+>", "", html)
 
 
 def test_an_old_import_with_the_tradebook_s_charges_is_one_tradebook_step(client, engine):

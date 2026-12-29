@@ -1,7 +1,8 @@
 {#- Home's Know your numbers: General | Performance, nine tiles each, label above the figure,
     each tile the link to the trades it counts or the page that counts them; under both, one line
-    on the charges that opens Scope's Where the money went. A phone shows 8 tiles and "Show all
-    numbers" (details/summary, no script). Every figure is decided in home_numbers. -#}
+    on the charges that opens Scope's Where the money went, said alone where the tiles are left
+    off. A phone shows 8 tiles and "Show all numbers" (details/summary, no script). Every figure
+    is decided in home_numbers. -#}
 {%- macro fig(f) -%}
 {%- if f is none -%}<span class="num hs-cell__fig">—</span>
 {%- elif f.how == "rupees" -%}<span class="num num--{{ f.value|tone }} hs-cell__fig">{{ Figure(f.value, "rupees")|rupees }}</span>
@@ -25,6 +26,9 @@
   {%- endfor %}
 </div>
 {%- endmacro %}
+{%- macro charges_line(spot) %}
+<a class="hs-spot hs-spot--wide hs-spot--line" href="/mirror#money"><span class="hs-spot__said">Charges took <span class="num num--loss">{{ Figure(spot.charges, "rupees")|rupees(signed=false) }}</span> of your <span class="num num--{{ spot.net|tone }}">{{ Figure(spot.net, "rupees")|rupees }}</span> result ›</span></a>
+{%- endmacro %}
 {%- if nums %}
 <section class="card hs-sec hs-numbers hn" aria-labelledby="hs-numbers">
   <div class="hs-head"><h2 class="card-title" id="hs-numbers">Know your numbers{% if nums.same_day_basis %} <span class="hs-i" title="Batting average, average win and loss, win/loss ratio and longest losing run count same-day trades only">ⓘ</span>{% endif %}</h2><a class="link link--back" href="/numbers">All your numbers</a></div>
@@ -41,8 +45,14 @@
   {%- if nums.strip %}{% set spot = nums.strip %}
   {#- Scope's first page tells the money story (rikk's ruling of 26 Dec 2026): Home says it in one
       line and opens it there. #}
-  <a class="hs-spot hs-spot--wide hs-spot--line" href="/mirror#money"><span class="hs-spot__said">Charges took <span class="num num--loss">{{ Figure(spot.charges, "rupees")|rupees(signed=false) }}</span> of your <span class="num num--{{ spot.net|tone }}">{{ Figure(spot.net, "rupees")|rupees }}</span> result ›</span></a>
+  {{ charges_line(spot) }}
   {%- endif %}
   <details class="hs-more"><summary class="hs-more__sum"><span class="hs-more__show">Show all numbers</span><span class="hs-more__hide">Show fewer</span></summary></details>
+</section>
+{%- elif money_line is defined and money_line %}
+{#- A record counted in contract-days has no Know your numbers (no single trades to count), but
+    its charges still have their line into Scope's money story. #}
+<section class="card hs-sec hn" aria-label="Charges">
+  {{ charges_line(money_line) }}
 </section>
 {%- endif %}
