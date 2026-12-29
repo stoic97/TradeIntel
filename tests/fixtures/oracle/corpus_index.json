@@ -122,11 +122,19 @@
   "expiry day": [
    {
     "file": "tests/fixtures/oracle/expiry_cases.json",
-    "case": "a_settlement_price_is_in_the_file"
+    "case": "a_settlement_price_equal_to_the_worked_value"
    },
    {
     "file": "tests/fixtures/oracle/expiry_cases.json",
-    "case": "no_settlement_price_is_left_out_and_counted"
+    "case": "a_settlement_price_that_differs_is_used_and_noted"
+   },
+   {
+    "file": "tests/fixtures/oracle/expiry_cases.json",
+    "case": "no_settlement_price_is_priced_from_the_close"
+   },
+   {
+    "file": "tests/fixtures/oracle/expiry_cases.json",
+    "case": "neither_is_left_out_and_counted"
    }
   ]
  },
