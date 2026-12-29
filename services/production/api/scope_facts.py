@@ -137,6 +137,7 @@ def record_context(
         "book_printed": book_printed,
         "clocks": mx.clocks_by_book(timed, book_printed),
         "no_times": bool(same_day) and not timed,
+        "no_times_f": S.NO_TIMES_STATE,
         "untimed": len(same_day) - len(timed),
         "run": mx.longest_losing_run(singles),
         "costliest_run": mx.costliest_losing_run(singles),
@@ -1656,16 +1657,38 @@ def _counts_table(ctx: dict) -> Markup | None:
     )
 
 
-def _ten_days(ctx: dict, best_page: str = "") -> Markup | None:
-    """The five best days and the five worst, drawn together; None unless there are ten days.
-    A best day opens its block on the best-days page: ``best_page`` is that page's address when
-    the picture is drawn anywhere else (a hero screen), and empty on the page itself."""
-    best, worst = ctx["best_days"].days, ctx["worst_days"].days
-    if len({d.trading_day for d in (*best, *worst)}) < 10:
-        return None
+def _ten_days_trips(ctx: dict) -> dict[str, list[mx.Trip]]:
     by_day: dict[str, list[mx.Trip]] = {}
     for t in mx.same_day_trips(ctx["trips"]):
         by_day.setdefault(t.trading_day, []).append(t)
+    return by_day
+
+
+def _ten(ctx: dict) -> set[str]:
+    return {d.trading_day for d in (*ctx["best_days"].days, *ctx["worst_days"].days)}
+
+
+def _ten_days_timed(ctx: dict) -> bool:
+    by_day = _ten_days_trips(ctx)
+    return all(day_chart.drawable(by_day.get(d, [])) for d in _ten(ctx))
+
+
+def ten_days_untimed(ctx: dict) -> bool:
+    """Whether there are ten days to draw and one of them has no trade with its times: the
+    picture puts every trade on the clock it closed at, so a day from a day-level file can't
+    be drawn, and neither is the picture."""
+    return len(_ten(ctx)) >= 10 and not _ten_days_timed(ctx)
+
+
+def _ten_days(ctx: dict, best_page: str = "") -> Markup | None:
+    """The five best days and the five worst, drawn together; None unless there are ten days,
+    each with its times. A best day opens its block on the best-days page: ``best_page`` is that
+    page's address when the picture is drawn anywhere else (a hero screen), and empty on the
+    page itself."""
+    best, worst = ctx["best_days"].days, ctx["worst_days"].days
+    if len(_ten(ctx)) < 10 or not _ten_days_timed(ctx):
+        return None
+    by_day = _ten_days_trips(ctx)
     worst_page = S.fact_href("worst-days", lens=False)  # the worst five's trades are on its page
     days = [
         day_chart.ten_day(
@@ -1701,6 +1724,7 @@ def best_days_page(ctx: dict, state: str) -> dict:
         "days_have": have,
         "short": have < 5,
         "needs_ten": not state and picture is None and have < 10,
+        "no_times": not state and ten_days_untimed(ctx),
     }
 
 

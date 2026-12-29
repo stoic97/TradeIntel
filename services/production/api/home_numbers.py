@@ -177,8 +177,8 @@ def numbers(trips, nets, wf, gross_only: bool) -> dict:
         _tile("Total trades", Fig(len(trips), "count"), trades_href()),
         _tile("Volume", Fig(volume[0], "count", unit=volume[1], noun=volume[1]), trades_href()),
         _tile("Trading days", Fig(days, "count", noun="trading days"), "/numbers"),
-        # No page prints this gross over every trade (the charges page's "Before charges" holds
-        # the trades with charges only; the trades list totals net), so this tile opens nothing.
+        # The charges page's "Before charges" is this gross over every trade, but that page
+        # opens from the Charges tile; this tile opens nothing.
         _tile("Gross P&L", Fig(gross, "rupees"), None),
         _tile(
             "Charges",

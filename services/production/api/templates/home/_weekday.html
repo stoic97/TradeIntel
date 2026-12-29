@@ -6,7 +6,7 @@
 {%- set week = hm.weekday %}
 {%- if week %}
 <section class="card hm-sec hm-when" aria-labelledby="hm-when">
-  <div class="hm-head"><h2 class="card-title" id="hm-when">Net P&amp;L by day of week</h2><a class="link link--back" href="{{ week.clock }}">By hour ›</a></div>
+  <div class="hm-head"><h2 class="card-title" id="hm-when">Net P&amp;L by day of week</h2>{% if week.clock %}<a class="link link--back" href="{{ week.clock }}">By hour ›</a>{% endif %}</div>
   <div class="hm-wk" role="list">
     {%- for r in week.rows %}
     <{{ 'a' if r.href else 'div' }} class="hm-wk__col{% if r.worst %} hm-wk__col--worst{% endif %}" role="listitem"{% if r.href %} href="{{ r.href }}"{% endif %}{% if r.special or r.few %} title="{{ r.name }}{% if r.special %}: special session{% else %}: fewer than {{ week.few_at }} {{ unit_noun(week.few_at) }}{% endif %}"{% endif %} data-weekday="{{ r.name }}">

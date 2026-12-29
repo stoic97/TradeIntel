@@ -108,7 +108,7 @@ def a_trade(wf) -> dict | None:
         return None
     return {
         "charges": wf.per_trade,
-        "before": wf.before / len(wf.included),
+        "before": (wf.before - wf.uncharged_gross) / len(wf.included),
         "largest": wf.steps[0].name if len(wf.steps) > 1 else None,
         "href": CHARGES_PAGE,
     }
