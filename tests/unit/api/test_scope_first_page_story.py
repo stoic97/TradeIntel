@@ -59,6 +59,7 @@ from services.production.api import scope_facts as SF
 from services.production.api import trade_list as TL
 from services.production.charges import waterfall
 from tests.helpers import worlds
+from tests.helpers.openers import split
 from tests.helpers.scope_chapters import IMP
 from tests.helpers.scope_home_verdict import t
 from tests.helpers.upload import upload, upload_client
@@ -191,7 +192,7 @@ def test_each_wedge_prints_a_figure_a_trade_or_a_count_and_only_the_centre_the_r
 @pytest.mark.parametrize("path", ["/mirror", "/sample"])
 def test_where_the_money_went_is_one_scale_of_rows_then_the_parts_of_the_result(pages, path):
     html = content(pages[path][1])
-    money = section(html, '<section class="home-money" id="money"')
+    money = split(section(html, '<section class="home-money" id="money"'))[1]  # past its opener
     said = words(money)
     assert said.startswith("Where the money went")
     keys = re.findall(r'data-money="([^"]+)"', money)
@@ -292,9 +293,13 @@ def test_the_other_groups_each_say_a_label_one_sentence_and_one_link(pages, path
     assert f"{['One', 'Two', 'Three'][len(rows) - 1]} more to look at" in title
     for row in rows:
         name = re.search(r'<p class="[^"]*home-rest__name[^"]*">([^<]+)</p>', row)
-        go = re.search(r'<a class="link home-rest__go" href="[^"]+"[^>]*>([^<]+)</a>', row)
+        go = re.search(
+            r'<a class="link home-rest__go" href="[^"]+" aria-label="([^"]+)">([^<]+)</a>', row
+        )
         assert name and go, words(row)
-        assert go[1] == f"Scope into your {name[1].lower()} ›"
+        # On the name's line, in fewer words; the full words stay its accessible name.
+        assert go[2] == "Scope into it ›"
+        assert go[1] == f"Scope into your {name[1].lower()}"
         assert row.count('class="body home-rest__said"') == 1
 
 

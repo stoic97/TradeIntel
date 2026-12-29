@@ -181,10 +181,12 @@ def test_no_sentence_when_nothing_was_held(demo, monkeypatch):
 
 def test_homes_needed_line_names_same_day_trades_only_when_held_positions_exist(demo, monkeypatch):
     # Ten copies: 30 same-day decided trades, so Home's rate and its "needed" line are shown.
-    # TICKET-1362: on Account progress the Batting average says its basis in its ⓘ.
+    # TICKET-1362: on Account progress the Batting average says its basis; the ⓘ that said it
+    # moved, word for word, into the card's "How it's worked ›" opener.
     def notes(record) -> str:
         html = drawn_from(demo, monkeypatch, record).get("/").text
-        return " ".join(unescape(n) for n in re.findall(r'class="hs-i" title="([^"]*)"', html))
+        card = html.split('class="hs-ap on-navy"', 1)[1].split("</section>", 1)[0]
+        return " ".join(unescape(n) for n in re.findall(r'<p class="fx__note">([^<]*)</p>', card))
 
     assert "Same-day trades" in notes(scaled(RECORD, 10))
     assert "Same-day trades" not in notes(scaled(NONE_HELD, 10))

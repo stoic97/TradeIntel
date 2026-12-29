@@ -1,5 +1,6 @@
 """TICKET-1413: calculated charges are there by default, labelled, with the before-charges figure
-one tap away and the brokerage a tap to change.
+one tap away and the brokerage a tap to change. The one tap is the card's "How it's worked ›"
+opener now (29 Dec 2026): the charges lines and "See before charges" moved into it.
 
 Synthetic Dhan rows only, through the real upload. The after-charges figure is worked by hand
 from rates.yaml and brokerage.yaml, before the pages were built; nothing here is program output.
@@ -43,6 +44,7 @@ from services.production.db.session import make_session
 from tests.helpers.dhan_fake import CLEAN_AS_API, FakeDhan, made_up_token
 from tests.helpers.dhan_joined_files import GLOBAL_TEXT, TRADE_TEXT
 from tests.helpers.form_token import token_for
+from tests.helpers.openers import split
 from tests.helpers.read_again import read_again, send, upload_older
 from tests.helpers.upload import the_import, upload, upload_client, upload_engine
 
@@ -74,7 +76,7 @@ CHARGES, AFTER = D("110.709472"), D("-510.709472")
 LABEL = "Charges (calculated, not from your broker): ₹111."
 
 # New words, for D9 on the ticket; typed here, never read back from charges_words.
-SEE_BEFORE = "See before charges"
+OPENER = "How it's worked"
 BEFORE = "Before charges: −₹400."
 CHANGE = "Change your brokerage"
 NOT_CALCULATED = "Scope has not calculated charges for these trades."
@@ -116,11 +118,12 @@ def net_shown(home: str) -> str:
 
 
 def before_tap(page: str) -> str:
-    """What one tap on the charges line opens: a details element, closed until it is tapped."""
-    found = re.search(r'<details class="charges-tap"(?P<open>[^>]*)>.*?</details>', page, re.DOTALL)
-    assert found, "no before-charges tap"
-    assert "open" not in found.group("open")
-    return said(found.group(0))
+    """What one tap opens: the money card's "How it's worked ›" opener, a details element closed
+    until it is tapped, that holds the result before charges."""
+    found = [o for o in split(page)[0] if "Before charges:" in said(o)]
+    assert len(found) == 1, "no before-charges opener"
+    assert " open" not in found[0].split(">", 1)[0]
+    return said(found[0])
 
 
 def send_file(client, content: bytes = FILE) -> None:
@@ -151,7 +154,7 @@ def test_the_before_charges_figure_is_one_tap_from_the_headline(client, path):
     page = get(client, path)
     assert LABEL in said(page)
     tap = before_tap(page)
-    assert SEE_BEFORE in tap
+    assert tap.startswith(OPENER)
     assert BEFORE in tap
 
 
@@ -239,7 +242,7 @@ def test_a_file_that_states_its_charges_is_never_called_calculated(client, engin
     for path in ("/", "/mirror", f"/imports/{the_import(engine)}"):
         page = get(client, path)
         assert "calculated, not from your broker" not in said(page), path
-        assert 'class="charges-tap"' not in page, path
+        assert "Before charges:" not in said(page), path
 
 
 def connect_dhan(client) -> None:
@@ -264,7 +267,7 @@ def assert_nothing_new_is_said(client, engine) -> None:
     step = f"/imports/{the_import(engine)}/charges"
     for path in ("/", "/mirror", f"/imports/{the_import(engine)}", step):
         page = get(client, path)
-        assert 'class="charges-tap"' not in page, path
+        assert "Before charges:" not in said(page), path
         assert "Before charges:" not in said(page), path
         assert CHANGE not in said(page), path
         assert TOLD not in said(page), path
@@ -380,22 +383,24 @@ def test_the_flag_is_a_new_empty_column_on_the_migration_after_mains_head():
 # ---- gate 3: under the headline on a phone too
 
 
-def test_on_a_phone_the_charges_line_stays_between_the_kpis_and_your_edge():
-    """Home's card sets an order for its parts on a phone; a part with none jumps to the top."""
+def test_on_a_phone_the_charges_lines_sit_in_the_opener_under_the_date_range():
+    """Home's card sets an order for its parts on a phone; a part with none jumps to the top. The
+    charges lines moved into the card's opener (29 Dec 2026), which sits on the date-range line,
+    above the KPIs, so the candles keep the attention."""
     pages = Path("services/production/api/static/css/pages")
     home = (pages / "home.css").read_text(encoding="utf-8")
-    ours = (pages / "charges-tap.css").read_text(encoding="utf-8")
+    ours = (pages / "figure-opener.css").read_text(encoding="utf-8")
 
     def order(css: str, part: str) -> int:
         found = re.search(rf"\.{part} \{{ order: (\d+);", css)
         assert found, part
         return int(found.group(1))
 
-    assert order(home, "hs-kpis") < order(ours, "hs-charges") <= order(home, "hs-find")
+    assert order(home, "hs-ap__title") <= order(ours, "hs-ap > \\.fx--hs") < order(home, "hs-kpis")
     card = Path("services/production/api/templates/home/_account_progress.html").read_text(
         encoding="utf-8"
     )
-    assert card.index("home/_charges.html") < card.index('class="hs-find"')
+    assert card.index("home/_charges.html") < card.index('class="hs-kpis"')
 
 
 def test_home_folds_the_charges_into_one_line_that_opens_to_them(client):
@@ -403,16 +408,16 @@ def test_home_folds_the_charges_into_one_line_that_opens_to_them(client):
     lines above the result; one line now, opening to the signed lines. Moved by hand (Scope's
     first page as one story, the same day): the line is the Charges row of Where the money went,
     "Charges, calculated −₹111" (LABEL's figure, worked by hand above), under the result, and
-    "How the charges were counted" opens to the signed lines."""
+    "How the charges were counted" opens to the signed lines. Moved again (29 Dec 2026): those
+    lines are in the card's one "How it's worked ›" opener, on its heading's line."""
     send_file(client)
     home = client.get("/mirror").text
     row = re.search(r'<div class="home-money__row" data-money="charges">(.*?)</div>', home, re.S)
     assert row, "Where the money went has no Charges row"
     assert said(row.group(1)) == "Charges, calculated −₹111"
-    at = home.index('<details class="home-money__how"')
-    fold = home[at : home.index("</details>", at)]
-    assert "How the charges were counted" in fold
-    assert LABEL in said(fold)
+    fold = before_tap(home)
+    assert LABEL in fold
+    at = home.index('<details class="fx')
     assert home.index("Counted from your file") < home.index('id="money"') < at
 
 
