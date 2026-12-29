@@ -1,6 +1,7 @@
-"""TICKET-1255: the "What we read" fact's info panel opens his upload (gate line 3).
+"""TICKET-1255: the "What we read" fact's own opener opens his upload (gate line 3).
 
-From home the fact is one tap and its info button the second; inside the panel, "Your upload"
+The page's info panel is gone; its lines are in the page's "How this page was worked ›" opener,
+at its foot. From home the fact is one tap and the opener the second; inside it, "Your upload"
 (the import page's own label, reused) opens the import check of his current record. The link
 shows only where there is an import to open, so not on /sample. The Account page keeps its own.
 """
@@ -10,13 +11,18 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from tests.helpers.openers import split
 from tests.helpers.upload import DUPES, the_import, upload
 
-PANEL = re.compile(r'<details class="page-notes"[^>]*>.*?</div>\s*</details>', re.DOTALL)
-WHAT = re.compile(r'<p class="page-notes__what[^"]*">(.*?)</p>', re.DOTALL)
+WHAT = re.compile(r'<p class="fx__what[^"]*">(.*?)</p>', re.DOTALL)
 DEMO = Path("data/fixtures/demo/demo_tradebook.csv")
 FACT = "/mirror/fact/unread"
 WORDS = "Your upload"
+
+
+def panel_of(page: str) -> str:
+    """The page's own opener, which holds what its info panel held."""
+    return next(o for o in split(page)[0] if 'id="how-this-page-was-worked"' in o)
 
 
 def link_to(import_id: int) -> str:
@@ -31,9 +37,9 @@ def read_in(client, engine) -> int:
 def test_the_panel_holds_a_link_to_his_upload_and_nothing_else_on_the_page_does(client, engine):
     read_in(client, engine)
     page = client.get(FACT).text
-    panel = PANEL.search(page).group(0)
+    panel = panel_of(page)
     assert link_to(the_import(engine)) in panel
-    assert "/imports/" not in PANEL.sub("", page)
+    assert "/imports/" not in split(page)[1]
 
 
 def test_the_link_opens_the_import_check_of_his_current_record(client, engine):
@@ -41,14 +47,14 @@ def test_the_link_opens_the_import_check_of_his_current_record(client, engine):
     upload(client, content=(DUPES / "duplicated_block.csv").read_bytes())
     newest = the_import(engine)
     page = client.get(FACT).text
-    assert link_to(newest) in PANEL.search(page).group(0)
+    assert link_to(newest) in panel_of(page)
     opened = client.get(f"/imports/{newest}")
     assert opened.status_code == 200
 
 
 def test_the_panels_first_line_says_it_leads_to_his_upload(client, engine):
     read_in(client, engine)
-    what = WHAT.search(PANEL.search(client.get(FACT).text).group(0)).group(1)
+    what = WHAT.search(panel_of(client.get(FACT).text)).group(1)
     assert "What we can check" in what and WORDS in what
 
 
@@ -75,11 +81,11 @@ def test_the_link_in_the_panel_is_three_taps_from_home(client, engine):
     third. Three taps are accepted until the dial home lands; this pins that the path does not grow."""
     read_in(client, engine)
     assert taps_from_home(client, "/mirror/fact/unread") <= 2
-    assert link_to(the_import(engine)) in PANEL.search(client.get(FACT).text).group(0)
+    assert link_to(the_import(engine)) in panel_of(client.get(FACT).text)
 
 
 def test_the_sample_has_no_link_to_an_upload(client):
     page = client.get("/sample/fact/unread").text
     assert "/imports/" not in page
-    what = WHAT.search(PANEL.search(page).group(0)).group(1)
+    what = WHAT.search(panel_of(page)).group(1)
     assert WORDS not in what

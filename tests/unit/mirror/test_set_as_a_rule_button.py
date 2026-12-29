@@ -32,6 +32,7 @@ from services.production.db import models as m
 from services.production.db.session import make_session
 from services.production.rules import chips
 from tests.helpers import worlds
+from tests.helpers.openers import split
 from tests.helpers.read_again import words
 
 # Typed from the ticket's description, approved with the gate on 18 Dec (comment 18403).
@@ -47,7 +48,6 @@ TICKET_TITLES = {
 LABEL = "Set this as my rule"
 SET_A_RULE = "/rules/set"
 
-PANEL = re.compile(r'<details class="page-notes">.*?</details>', re.DOTALL)
 TO_SET_A_RULE = re.compile(r'<a class="([^"]*)" href="(/rules/set[^"]*)">([^<]*)</a>')
 
 
@@ -64,8 +64,9 @@ TICKET_KEYS = {_key_of(t) for t in TICKET_TITLES}
 
 
 def outside_the_panel(page: str) -> str:
+    """The page outside every "How it's worked ›" opener (they hold what its notes panel held)."""
     main = page.split("<main", 1)[1]
-    return PANEL.sub("", main)
+    return split(main)[1]
 
 
 def links_to_set_a_rule(page: str) -> list[tuple[str, str, str]]:

@@ -37,11 +37,11 @@ from services.production.api import scope_map as SM
 from services.production.db import models as m
 from services.production.db.session import make_session
 from tests.helpers import worlds
+from tests.helpers.openers import split
 
 HEROES = [h.key for h in SM.HEROES]
 HTMX = {"HX-Request": "true"}
 TOKEN = re.compile(r'name="csrf_token" value="([^"]+)"')
-PANEL = re.compile(r'<details class="page-notes"[^>]*>.*?</div>\s*</details>', re.DOTALL)
 TEMPLATES = Path("services/production/api/templates")
 
 
@@ -92,25 +92,29 @@ def test_every_hero_screen_draws_the_period_and_book_line(client, key):
 
 
 @pytest.mark.parametrize("key", HEROES)
-def test_every_hero_screen_has_one_info_button_over_its_title(client, key):
+def test_every_hero_screen_keeps_its_notes_in_its_own_opener_at_its_foot(client, key):
+    """The info button over the title is gone (the founder's ruling of 29 Dec 2026): its lines are
+    in the screen's "How this page was worked ›" opener, at its foot."""
     main = main_of(hero(client, key))
-    panels = PANEL.findall(main)
-    assert len(panels) == 1, f"{key}: {len(panels)} info panels"
-    assert main.index('class="page-notes"') < main.index("<h1"), "beside the label, over the title"
-    assert re.search(r'<summary class="page-notes__button" title="[^"]{10,}">', panels[0])
-    assert "<script" not in panels[0] and " open" not in panels[0].split(">", 1)[0]
-    what = said(re.search(r'<p class="page-notes__what[^"]*">(.*?)</p>', panels[0], re.S)[1])
+    assert 'class="page-notes' not in main
+    openers, _ = split(main)
+    own = [o for o in openers if 'id="how-this-page-was-worked"' in o]
+    assert len(own) == 1, f"{key}: {len(own)} page openers"
+    assert main.index("<h1") < main.index(own[0]), "at the foot, under the title"
+    assert "<script" not in own[0] and " open" not in own[0].split(">", 1)[0]
+    what = said(re.search(r'<p class="fx__what[^"]*">(.*?)</p>', own[0], re.S)[1])
     assert what.startswith("Where each figure on this screen comes from."), what
-    assert "Every figure here is one its own report page counts" in said(panels[0])
+    assert "Every figure here is one its own report page counts" in said(own[0])
 
 
-def test_the_gross_wording_moves_behind_the_button_and_before_charges_opens_it(client):
-    """The fixture's file has no charges column: the full sentence once, in the panel; the two
-    words on the screen, opening it (the founder's ruling of 12 Nov 2026, as on a chapter)."""
+def test_the_gross_wording_is_in_the_aha_cards_opener_and_before_charges_opens_it(client):
+    """The fixture's file has no charges column: the full sentence once, in the aha card's opener;
+    the two words on the screen, opening it (the founder's ruling of 12 Nov 2026)."""
     main = main_of(hero(client, "clock"))
-    panel = PANEL.findall(main)[0]
-    rest = PANEL.sub("", main)
-    assert "every rupee figure below is gross" in said(panel)
+    openers, rest = split(main)
+    target = [o for o in openers if 'id="before-charges"' in o]
+    assert len(target) == 1 and "fx--aha" in target[0]
+    assert said(" ".join(openers)).count("every rupee figure below is gross") == 1
     assert "every rupee figure below is gross" not in said(rest)
     assert '<a class="note-link" href="#before-charges">Before charges</a>' in rest
 
