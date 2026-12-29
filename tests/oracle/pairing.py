@@ -60,7 +60,7 @@ def pair(raw_fills: list[dict], exact: bool = False) -> dict:
             left = fill["qty"]
             if lots and side != direction:
                 # One trip for this fill: what it closed, entered when the oldest lot was
-                # (definitions 1, awaiting the founder's signature).
+                # (definitions 1, signed on TICKET-1371, comment 19446).
                 entry_at, closed, gross = lots[0]["ts"], 0, Fraction(0)
                 while left and lots:
                     lot = lots[0]
