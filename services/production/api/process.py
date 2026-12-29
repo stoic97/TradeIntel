@@ -585,11 +585,11 @@ def day_control(reading: Reading) -> Row:
         # No trade's order within a day is known: the usual, from each day's total, stands; the
         # days down more than it keep their label, and the page says the field in place of a count.
         said = ("Your usual losing day: ", _rupees(usual, signed=True), ".")
-        lines = (
+        alone = (
             Line("usual-losing-day", said, measure=measure),
             Line("day-control", (LABELS["dipped"],)),
         )
-        return Row("day-control", "Day control", lines)
+        return Row("day-control", "Day control", alone)
     dipped = [d for d in by_day if low[d] < usual]
     fell = [d for d in dipped if final[d] < usual]
     sets = {
