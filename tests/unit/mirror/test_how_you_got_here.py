@@ -20,6 +20,7 @@ from services.production.api.app import create_app
 from services.production.mirror import metrics as mx
 from services.shared.schemas import scope_v1 as s
 from tests.helpers.form_token import token_for
+from tests.helpers.openers import split
 from tests.helpers.upload import sign_up
 
 IST = ZoneInfo("Asia/Kolkata")
@@ -31,9 +32,20 @@ def card_module():
 
 
 def card(html: str) -> str:
+    """The Account progress card as it reads closed: its "How it's worked ›" opener (which holds
+    what its ⓘ said) taken out; ``opener`` reads it."""
+    return split(whole_card(html))[1]
+
+
+def whole_card(html: str) -> str:
     match = re.search(r'<section[^>]*id="how".*?</section>', html, re.DOTALL)
     assert match, "no Account progress card on home"
     return match.group(0)
+
+
+def opener(html: str) -> str:
+    (found,) = split(whole_card(html))[0]
+    return found
 
 
 # ---------- On home, through the app (the 40-trade fixture trader) ----------
@@ -74,8 +86,10 @@ def test_the_card_reads_top_down_in_its_order(client):
 def test_the_card_says_its_span_and_that_the_result_is_before_charges(client):
     html = card(client.get("/").text)
     assert re.search(r'class="hs-ap__span">\d\d \w{3} \d{4} – \d\d \w{3} \d{4}<', html)
-    # the fixture's import has no charges
-    assert 'title="Before charges: your file has no charges column"' in html
+    # the fixture's import has no charges; the ⓘ that said so moved into the card's opener
+    assert '<p class="fx__note">Before charges: your file has no charges column</p>' in opener(
+        client.get("/").text
+    )
 
 
 def test_no_script_in_the_card(client):
