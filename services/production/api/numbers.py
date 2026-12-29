@@ -632,6 +632,15 @@ def worst_books(trips: list[mx.Trip], nets: dict[str, Decimal] | None = None) ->
     }
 
 
+def day_trades_title() -> str:
+    """The groups of days' heading, in what the record counts: "Your days by how many trades
+    you took", or, where each line is one contract's whole day, how many contracts he traded
+    (a day's count of contract-days is its count of contracts)."""
+    if units.current() == units.CONTRACT_DAY:
+        return "Your days by how many contracts you traded"
+    return "Your days by how many trades you took"
+
+
 def day_trades(trips: list[mx.Trip], nets: dict[str, Decimal] | None = None) -> dict:
     """Your days by how many trades you took: his days in thirds at his own cut points, and for
     each third its days, trades, result and how many of a hundred days made money. A result is
@@ -656,7 +665,7 @@ def day_trades(trips: list[mx.Trip], nets: dict[str, Decimal] | None = None) -> 
                 "href": _trades(day_trades=value),
             }
         )
-    return {"thirds": out, "minimum": MINIMUM}
+    return {"thirds": out, "minimum": MINIMUM, "title": day_trades_title()}
 
 
 def _split(

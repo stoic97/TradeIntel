@@ -14,8 +14,9 @@ step a trade's charges sit in depends on where they came from:
   a day (828, read on the page), its day total outranks anything else for that day and is
   shared across the day's trades with ``compute.share_day``, so a day sums to his figure.
   A trade the import shared his total onto (``statement``) is in the same step.
-* **not_priced** (before the rate table starts) and **none**: left out, counted, and never
-  mixed into an after-charges total (ruled 14 Nov 2026; ``compute.py``).
+* **not_priced** (before the rate table starts) and **none**: no charge of their own, so no
+  step. Money figures count every closed trade (definitions §1), so they are in Before and After
+  charges with nothing taken off, and the page says how many they are (``left_out``).
 
 An import stored before this ticket has no ``trip_charge`` rows: it reads as tradebook where
 the file carried charges, otherwise as none, and the charges file then applies to the days it
@@ -102,8 +103,11 @@ class Waterfall:
     before: Decimal
     steps: tuple[Step, ...]
     after: Decimal
-    included: tuple[str, ...]  # one id per included trade, a repeated identical trade twice
+    included: tuple[str, ...]  # one id per charged trade, a repeated identical trade twice
     left_out: int
+    """Trades with no charge of their own: in Before and After charges, in no step."""
+    uncharged_gross: Decimal = ZERO
+    """Their result, the same before and after charges."""
 
     @property
     def charges(self) -> Decimal:
@@ -226,13 +230,15 @@ def build(entries: Iterable[TripCharge], trips: list[mx.Trip] | None) -> Waterfa
             key=lambda s: (-s.amount, s.name),
         )
     )
-    before = sum((e.gross for e in kept), ZERO)
+    # Every closed trade shown, the ones with no charge included: each trade's gross less its
+    # charges, added up where every whole-period result is (``mx.period_result``), so After
+    # charges is Home's Net P&L and Scope's result. Before charges less the steps, exactly.
+    uncharged = [e for e in mine if e.source in LEFT_OUT]
     return Waterfall(
-        before=before,
+        before=sum((e.gross for e in mine), ZERO),
         steps=steps,
-        # Each trade's gross less its charges, added up where every whole-period result is
-        # (``mx.period_result``): before charges less the steps, exactly.
-        after=mx.period_result(e.gross - e.total for e in kept),
+        after=mx.period_result(e.gross - (ZERO if e.source in LEFT_OUT else e.total) for e in mine),
         included=tuple(e.trip_id for e in kept),
-        left_out=len(mine) - len(kept),
+        left_out=len(uncharged),
+        uncharged_gross=sum((e.gross for e in uncharged), ZERO),
     )

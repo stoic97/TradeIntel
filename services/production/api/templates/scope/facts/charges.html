@@ -19,7 +19,7 @@
     <p class="mirror wf-jolt">Over the <span class="num">{{ Figure(f.jolt.trades, unit_noun())|count }}</span> {{ unit_noun(f.jolt.trades) }} whose charges we have{% if f.jolt.winner is not none %}: your average winner made {{ Figure(f.jolt.winner, "rupees")|rupees(signed=false) }} after charges, and the average trade paid {% else %}, the average trade paid {% endif %}{{ Figure(f.jolt.per_trade, "rupees")|rupees(signed=false) }} in charges.</p>
     {%- endif %}
     {%- if f.left_out %}
-    <p class="body wf-left-out"><span class="num">{{ Figure(f.left_out, unit_noun())|count }}</span> {{ unit_noun(1) ~ " is" if f.left_out == 1 else unit_noun() ~ " are" }} not in this: {{ "its" if f.left_out == 1 else "their" }} result is before charges.</p>
+    <p class="body wf-left-out"><span class="num">{{ Figure(f.left_out, unit_noun())|count }}</span> {{ unit_noun(1) ~ " has" if f.left_out == 1 else unit_noun() ~ " have" }} no calculated charge: Before and After charges count {{ "it" if f.left_out == 1 else "them" }} with no charge taken off.</p>
     {%- endif %}
     {%- if f.drag is not none %}
     <p class="body wf-drag">Cost drag: <span class="num">₹{{ Figure(f.drag, "rupees")|price }}</span> in charges for every ₹100 of your result before charges. Charges in all: <span class="num">{{ Figure(f.total, "rupees")|rupees(signed=false) }}</span>.</p>

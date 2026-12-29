@@ -10,7 +10,8 @@ or stamp duty (the table's GST rows).
 can't be priced, and the table never falls back to today's rate, so such a trade is
 **not covered**: it keeps no calculated charge and says why. Ruled 14 Nov 2026 (founder,
 Q1): price every trade from the day the table starts; earlier ones stay gross, counted and
-named, and are never mixed into an after-charges total.
+named. Money figures count every closed trade (definitions §1), so the charges page counts
+them in Before and After charges with no charge taken off (``waterfall.build``).
 
 **Equity intraday or delivery** is read from the trade, not the broker's order type: a
 trade closed the same day is intraday, one held past the day is delivery
