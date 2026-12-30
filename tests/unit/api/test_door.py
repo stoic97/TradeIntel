@@ -41,8 +41,11 @@ LINES = (
     # Changed by hand for TICKET-1320: "password" is exact; a connection takes a key, not it.
     "We never ask for your broker password.",
     "No buy or sell calls. Free today.",
-    "No third party receives your file. Delete everything whenever you want.",
+    # Changed by hand for TICKET-1415: the sentence on backups, signed on TICKET-1105 (17941).
+    "No third party receives your file. Delete everything whenever you want. Your record goes from "
+    "Scope straight away; backup copies are erased within 29 days.",
 )
+BACKUPS = "Your record goes from Scope straight away; backup copies are erased within 29 days."
 MORE = '<a class="link" href="https://plusev.in/scope">More about Scope</a>'
 USE = '<a class="btn btn--on-navy btn--block" href="/signup">Use my tradebook</a>'
 DEMO = '<a class="btn btn--text-on-navy btn--block door__demo" href="/sample">See a demo</a>'
@@ -168,6 +171,15 @@ def test_the_brokers_line_names_every_broker_scope_reads(engine):
     assert "Brokers: Zerodha, Dhan, Upstox, Groww, Angel One and Fyers." in text
 
 
+def _without_backups(text: str) -> str:
+    """The door's words without the sentence on backups. Changed by hand for TICKET-1415: Pawan
+    signed it for the door (TICKET-1105, comment 17941) and no other line may change to make
+    room, so the 60-word cap and the no-figure rule read the rest of the door. It is left out
+    once, whole and as signed: any other word or figure is still counted."""
+    assert text.count(BACKUPS) == 1, text
+    return " ".join(text.replace(BACKUPS, "").split())
+
+
 def _counted(page: str) -> list[str]:
     """The door's words as the 60-word cap counts them. Changed by hand for TICKET-1374 (rikk's
     ruling, comment 18957): the broker names on the broker line (each name of brokers.CARDS, the
@@ -175,7 +187,7 @@ def _counted(page: str) -> list[str]:
     the cap, so a broker added on Connect never forces another line to be rewritten. Left out:
     each name word, with the comma or full stop written onto it. Counted: every other word on
     the door, the line's "Brokers:" and the "and" before its last name included."""
-    said = words(body(_without_count(page))).split()
+    said = _without_backups(words(body(_without_count(page)))).split()
     line = door.broker_line().split()
     at = next(i for i in range(len(said)) if said[i : i + len(line)] == line)
     names = [w for b in brokers.CARDS for w in b.name.split()]
@@ -187,9 +199,9 @@ def _counted(page: str) -> list[str]:
 
 
 def test_the_whole_door_is_sixty_words_or_fewer(engine, _a_count):
-    """The door's own words stay within 60, the broker names apart (``_counted``). The count of
-    tradebooks read (TICKET-1307) is measured apart: rikk asked for it on the landing page, and
-    it is one line of five words."""
+    """The door's own words stay within 60, the broker names and the signed sentence on backups
+    apart (``_counted``). The count of tradebooks read (TICKET-1307) is measured apart: rikk
+    asked for it on the landing page, and it is one line of five words."""
     page = visitor().get("/").text
     said = _counted(page)
     assert len(said) <= 60, (len(said), " ".join(said))
@@ -219,7 +231,7 @@ def test_the_door_carries_no_figure_and_no_promise(engine, _a_count):
     page = visitor().get("/").text
     counted = re.findall(r'<p class="[^"]*public-count[^"]*"[^>]*>(.*?)</p>', page, re.DOTALL)
     assert [words(c) for c in counted] == [COUNT_LINE]
-    text = words(body(_without_count(page)))
+    text = _without_backups(words(body(_without_count(page))))
     assert not re.search(r"\d", text), text
     for word in ("better", "best", "first", "return", "profit", "guarantee"):
         assert not re.search(rf"(?i)\b{word}", text), word
