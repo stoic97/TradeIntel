@@ -205,7 +205,9 @@ def test_what_we_read_says_the_charges_were_calculated(client, engine):
 #   sell: exchange 2.3826, SEBI 0.0057, CTT 2.85, brokerage 20, GST 3.60
 #         + 0.18 x (2.3826 + 0.0057) = 0.429894                          -> 29.268194
 #   one trade 26.326984 + 29.268194 = 55.595178; two trades = 111.190356.
-# The trade of 30 Sep adds nothing. The page shows whole rupees, cut toward zero: 111.
+# The trade of 30 Sep adds nothing. The page prints them as its result before less after,
+# each rounded once, half away from zero: 3 x 500 = +1,500, less 1,500 - 111.190356 =
+# 1,388.809644 rounded to +1,389 (.81, up), is 111.
 TWO_TRADES_CHARGES = Decimal("111.190356")
 
 

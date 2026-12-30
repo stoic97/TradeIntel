@@ -21,6 +21,7 @@ from services.production.api import (
     broker_fetch,
     charges_line,
     connect_sync,
+    dhan_reach,
     door,
     formatting,
     fyers_fetch,
@@ -40,9 +41,9 @@ from services.production.api.routes_consent import has_diagnosis_consent
 from services.production.api.routes_identity import current_trader, landing_for, page, require_csrf
 from services.production.api.routes_upload import sent_again_note
 from services.production.charges import record as charge_record
-from services.production.ctr.intake import outcomes
 from services.production.db.session import make_session
 from services.production.mirror import loader
+from services.production.mirror import metrics as mx
 
 router = APIRouter()
 
@@ -90,7 +91,10 @@ def home(request: Request):
             # fetch is too soon after it to call the broker again).
             if "fetched" not in told or connected != broker_fetch.BROKER:
                 told = connect_sync.told(request, trader, connected)
-            request.state.connected_note = broker_chip.landed(connected, told)
+            note = broker_chip.landed(connected, told)
+            if note is not None and connected == dhan_reach.BROKER:
+                note["reach"] = dhan_reach.for_trader(sess, trader)
+            request.state.connected_note = note
         trips, imp = loader.load_for(sess, trader)
         if not trips:
             return RedirectResponse(landing_for(sess, trader), status_code=303)
@@ -177,12 +181,18 @@ def _week(request: Request, sess, trader, trips):
 
 def _recently_and_numbers(request: Request, sess, trader, trips, imp, nets, gross_only) -> dict:
     """Home's Recently row and Know your numbers, on every trade as printed (``nets``, the same
-    printed nets the Recently row and the tiles read)."""
+    printed nets the Recently row and the tiles read).
+
+    Both count single trades: on a record whose days mix day-level lines (no times) with single
+    trades, they count the trades with times and say how many contract-days they leave out; the
+    money figures still read every closed trade."""
     from services.production.charges import waterfall
 
     week = _week(request, sess, trader, trips)
     entries = waterfall.load(sess, trader, imp)
-    if not outcomes.unit_of(imp).single_trades:
+    wf = waterfall.build(entries, trips)
+    timed = mx.timed_trips(trips)
+    if not timed:
         # A record counted in contract-days has no single trades to say a session, a batting
         # average or a best trade of: both sections wait for words of their own. Its charges
         # need none, so Home still says the one line that opens Scope's money story.
@@ -190,11 +200,14 @@ def _recently_and_numbers(request: Request, sess, trader, trips, imp, nets, gros
             "session": None,
             "lately": None,
             "nums": None,
-            "money_line": home_numbers.money_line(trips, waterfall.build(entries, trips)),
+            "money_line": home_numbers.money_line(trips, wf),
             "week_href": home_recent.week_href(week),
         }
-    return home_recent.context(sess, trader, trips, nets, week) | home_numbers.context(
-        trips, nets, waterfall.build(entries, trips), entries, gross_only
+    left_out = len(trips) - len(timed)
+    return (
+        home_recent.context(sess, trader, timed, nets, week)
+        | home_numbers.context(trips, nets, wf, entries, gross_only, timed=timed)
+        | {"untimed": left_out, "untimed_words": mx.untimed_words(left_out)}
     )
 
 

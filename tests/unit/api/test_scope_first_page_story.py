@@ -12,9 +12,11 @@ from zero.
     57.00: gross +500 each), on 30 Sep, 1 Oct and 2 Oct 2024. The two from 1 Oct are priced at
     55.595178 each (worked by hand in tests/unit/charges/test_charges_switched_on.py):
 
-      charges      2 x 55.595178                 = 111.190356, printed  ₹111
+      before them  3 x 500                       = 1,500.00, printed +₹1,500
+      charges      2 x 55.595178                 = 111.190356
       the result   1,500 - 111.190356            = 1,388.809644, printed +₹1,389 (.81, up)
-      before them  the result plus the charges, both as printed: 1,389 + 111 = +₹1,500
+      the charges as the charges page prints them, before less after, each rounded once:
+                   1,500 - 1,389                 = ₹111
       the result is a gain, so no "of every 100 rupees you lost".
 
     Home's tile: "Charges took ₹111 of your +₹1,389 result ›".
@@ -32,7 +34,9 @@ from zero.
       to 0. 0 + 0 = 0.
 
       With 1.30 charged on each of the seven trades (each trade's own figure is after them):
-      charges 9.10, printed 9; the result +99; before them +99 + 9 = +108.
+      before them +99.40 + 9.10 = +108.50, printed +109 (.50, away from zero); the result
+      +99.40, printed +99; the charges as the charges page prints them, before less after:
+      109 - 99 = 10 (rounded alone, 9.10 would print 9 and split the card from the page).
 
       The list of every trade totals the result as printed, +99, not the sum of its trades each
       rounded on its own day (3 x +100 + 4 x -50 = +100).
@@ -347,8 +351,8 @@ def test_before_charges_and_the_charges_come_to_the_result_as_printed():
     # [B] with 1.30 charged on each trade
     rows = _rows(_money(["100.40"] * 3, ["-50.45"] * 4, charge="1.30")[2])
     assert (rows["before"], rows["charges"], rows["result"]) == (
-        Decimal(108),
-        Decimal(-9),
+        Decimal(109),
+        Decimal(-10),
         Decimal(99),
     )
 

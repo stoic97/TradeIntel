@@ -127,13 +127,15 @@ def test_charges_on_the_charges_page():
 
 
 def test_charges_on_homes_money_line():
-    # Sum($charges, 0) = 221.50, rounded once, half away from zero: ₹222; beside the Net P&L
-    # as printed, +₹279: "Charges took ₹222 of your +₹279 result".
+    # The charges page's rule (1490: one place): Sum($gross, 0) = 500.00, rounded 500; Sum($net,
+    # 0) = 278.50, rounded half away from zero 279; 500 - 279 = ₹221, the charges page's ₹221
+    # (above). Rounding Sum($charges, 0) = 221.50 alone would print ₹222, a rupee off the page.
+    # Beside the Net P&L as printed, +₹279: "Charges took ₹221 of your +₹279 result".
     trips, entries = _record_r()
     e = ENTRY["money-line-charges"]
-    assert FR.work(e.formula, _rows(trips)) == D("221.50")
+    assert FR.work(e.formula, _rows(trips)) == D(221)
     line = HN.money_line(trips, W.build(entries, trips))
-    assert formatting.rupees(line["charges"], signed=False) == "₹222"
+    assert formatting.rupees(line["charges"], signed=False) == "₹221"
     assert formatting.rupees(line["net"]) == "+₹279"
 
 
