@@ -9,7 +9,7 @@
   <p class="field__error field__error--block" role="alert">{{ error }}</p>
   {%- endif %}
   <p class="body">This removes the file you uploaded, every trade we rebuilt from it, every Journal written from those trades, your risk figures, and the record of which lines you opened. It removes your account with them, so you will not be able to sign in again.</p>
-  <p class="body">Backups hold yesterday's copy, and they roll off within 30 days. After that your data is gone from those too.</p>
+  <p class="body">Backups hold yesterday's copy, and they roll off within {{ door.BACKUP_DAYS }} days. After that your data is gone from those too.</p>
   <section class="consent__section"><h2 class="subhead">What we keep</h2><p class="body">Two rows: that this account agreed to what we do with a tradebook, and that it asked to be deleted and was. No name, no trades, no figure worked out from them.</p></section>
   <section class="consent__section"><h2 class="subhead">What deleting cannot undo</h2><p class="body">Your file and everything built from it can be removed at any time. What cannot be undone is that looking at your data informed decisions we have already made about the engine. This is the same as any research partnership, and we say so plainly.</p></section>
   <form method="post" action="/account/delete" class="delete-form">
