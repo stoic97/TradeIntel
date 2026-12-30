@@ -205,7 +205,6 @@ def test_the_open_list_holds_rikks_open_items_with_rikks_owners():
         "1210": "rikk",  # (3) the iPhone half
         "912": "Vishal",  # (4) gate 5; (6) 912's UAT Fail folds into it
         "require_reviewed": "rikk",  # (5) the broker connector
-        "1108": "Vishal",  # (7) now tracked by 1501
     }
     items = _open_items(_header())
     assert len(items) == len(expected), items
@@ -213,14 +212,17 @@ def test_the_open_list_holds_rikks_open_items_with_rikks_owners():
         hits = [i for i in items if marker in ITEM.match(i)["what"]]
         assert len(hits) == 1, (marker, hits)
         assert ITEM.match(hits[0])["owner"] == owner, (marker, hits[0])
-    assert "1501" in next(i for i in items if "1108" in i)
 
 
 def test_the_closed_items_are_marked_closed_not_listed_open():
     header = _header()
     items = " ".join(_open_items(header))
     closed = _flat(header[header.index(CLOSED_LEAD) :])
-    for ticket in ("1137", "1166", "1103", "1185", "1191", "1157", "1172", "1173", "1179", "1212"):
+    # rikk's correction, 30 Dec 9:36: 1108 is closed, by Pawan's ruling of 28 Nov to keep the
+    # 30-day admin session, and 1501 closes as not building.
+    closed_tickets = ("1137", "1166", "1103", "1108", "1501")
+    train_4 = ("1185", "1191", "1157", "1172", "1173", "1179", "1212")
+    for ticket in closed_tickets + train_4:
         assert ticket in closed, ticket
         assert ticket not in items, ticket
 
