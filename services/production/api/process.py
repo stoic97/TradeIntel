@@ -542,10 +542,24 @@ def under_drawdown(reading: Reading) -> Row:
 # ---------- Day control ----------
 
 
+def _left_out(n: int) -> Line:
+    """The count of day-level lines a line read in order of exit time leaves out, in the words
+    the ID strip and the held page use (``mx.untimed_words``)."""
+    return Line("day-control-untimed", (_count(n, "contract-days"), f" {mx.untimed_words(n)}"))
+
+
 def day_control(reading: Reading) -> Row:
+    """His usual losing day, over every losing day, and the days he was down more than that at
+    some point, read in order of exit time. That order needs times: a day with any trade the
+    file gave no times is left out of the two counts, and the row says how many such lines it
+    left out. On a record with no times at all the usual stands alone, and the days down more
+    than it are their label, which the page gives the field's state (``scope_map``)."""
     by_day: dict[str, list] = defaultdict(list)
     for t in sorted(reading.trips, key=lambda t: (t.exit_ts, t.trip_id)):
         by_day[t.trading_day].append(t)
+    untimed = {d for d, day_trips in by_day.items() if mx.untimed(day_trips)}
+    left_out = mx.untimed(reading.trips)
+    by_day = {d: day_trips for d, day_trips in by_day.items() if d not in untimed}
     low, final = {}, {}
     for day, day_trips in by_day.items():
         running, lowest = Decimal(0), Decimal(0)
@@ -557,14 +571,25 @@ def day_control(reading: Reading) -> Row:
     if not losing:
         return Row("day-control", "Day control", (), empty="No losing days.")
     usual = mx.usual_of_or_none(losing)  # the Journal's minimum of losing days, with it
+    timed = bool(mx.timed_trips(reading.trips))
     if usual is None:
         n = len(losing)
         too_few = Line(
-            "day-control",
+            "day-control" if timed else "usual-losing-day",
             (_count(n, "days"), f" losing {_s(n, 'day', 'days')}: too few for this line."),
             meets=False,
         )
         return Row("day-control", "Day control", (too_few,))
+    measure = Measure(usual, "rupees", "rupees", signed=True)
+    if not timed:
+        # No trade's order within a day is known: the usual, from each day's total, stands; the
+        # days down more than it keep their label, and the page says the field in place of a count.
+        said = ("Your usual losing day: ", _rupees(usual, signed=True), ".")
+        alone = (
+            Line("usual-losing-day", said, measure=measure),
+            Line("day-control", (LABELS["dipped"],)),
+        )
+        return Row("day-control", "Day control", alone)
     dipped = [d for d in by_day if low[d] < usual]
     fell = [d for d in dipped if final[d] < usual]
     sets = {
@@ -580,11 +605,10 @@ def day_control(reading: Reading) -> Row:
         _count(len(fell), "days", "fell"),
         " of them you finished lower than that.",
     )
-    return Row(
-        "day-control",
-        "Day control",
-        (Line("day-control", parts, sets, Measure(usual, "rupees", "rupees", signed=True)),),
-    )
+    lines = [Line("day-control", parts, sets, measure)]
+    if left_out:
+        lines.append(_left_out(left_out))
+    return Row("day-control", "Day control", tuple(lines))
 
 
 # ---------- Consistency ----------

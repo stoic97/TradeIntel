@@ -44,13 +44,23 @@ def with_missing(
     """Where the record lacks a field a row reads (``scope_map.VIEW_FIELDS``), the row stays,
     with no figure, saying "Not in your file: <field>", after the rows with their data. A line
     tagged on its own ("process:size-after") keeps its label, as plain words (never a link into a
-    page with nothing to show), and its state is a tag of its own beside it. Also the rows
+    page with nothing to show), and its state is a tag of its own beside it. A row with a line
+    tagged on its own that reads none of them stays, its other lines each taking that state. Also
+    the rows
     missing a field, and each such line's state by its key."""
     have, lack = [], []
     said: dict[str, str] = {}
     for row in rows:
         fields = SM.missing_for(f"process:{row.key}", missing)
-        if fields:
+        # A line tagged on its own that reads none of the missing fields keeps the row: the row's
+        # other lines then take the row's state one by one (Day control's usual losing day).
+        kept = any(
+            f"process:{ln.key}" in SM.VIEW_FIELDS
+            and ln.key != row.key
+            and not SM.missing_for(f"process:{ln.key}", missing)
+            for ln in row.lines
+        )
+        if fields and not kept:
             lack.append(
                 dataclasses.replace(row, lines=(), notes=(), empty=SM.missing_words(fields))
             )
@@ -58,7 +68,7 @@ def with_missing(
         lines = []
         for line in row.lines:
             view = f"process:{line.key}"
-            lacks = SM.missing_for(view, missing) if view in SM.VIEW_FIELDS else []
+            lacks = SM.missing_for(view, missing) if view in SM.VIEW_FIELDS else fields
             if lacks:
                 plain = tuple(
                     Markup(p).striptags() if isinstance(p, Markup) else p for p in line.parts

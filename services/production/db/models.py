@@ -134,6 +134,9 @@ class BrokerConnection(Base):
     # (``broker_connection.SYNC_FAILED``); both empty once a sync finishes.
     fetch_failed_at: Mapped[datetime | None] = mapped_column(AwareDateTime)
     fetch_failed: Mapped[str | None] = mapped_column(String(16))
+    # The earliest India day (YYYY-MM-DD) a fetch brought a trade for: how far back the broker's
+    # history reached. Empty until a fetch brings one.
+    fetched_from: Mapped[str | None] = mapped_column(String(10))
 
 
 class BrokerApp(Base):
