@@ -20,7 +20,8 @@ Trade B, bought at 60.00 and sold at 63.00, before charges +300:
 
 Before charges -400. Charges 110.709472. After charges -510.709472.
 At Rs 10 per order the brokerage and its GST fall by 4 x 10 x 1.18 = 47.20: charges 63.509472,
-after charges -463.509472. Pages cut to whole rupees: 110 and -510; 63 and -463.
+after charges -463.509472. Pages round to whole rupees once, half away from zero: 111 (.71 up)
+and -511 (.71, away from zero); 64 (.51 up) and -464 (.51, away from zero).
 """
 
 from __future__ import annotations
@@ -70,7 +71,7 @@ def _file(day: str) -> bytes:
 
 FILE = _file("2024-10-01")
 CHARGES, AFTER = D("110.709472"), D("-510.709472")
-LABEL = "Charges (calculated, not from your broker): ₹110."
+LABEL = "Charges (calculated, not from your broker): ₹111."
 
 # New words, for D9 on the ticket; typed here, never read back from charges_words.
 SEE_BEFORE = "See before charges"
@@ -140,7 +141,7 @@ def test_the_stored_result_is_the_hand_worked_one(client, engine):
 def test_home_shows_the_after_charges_figure_with_the_signed_label(client):
     send_file(client)
     home = get(client, "/")
-    assert net_shown(home) == "−₹510"
+    assert net_shown(home) == "−₹511"
     assert LABEL in said(home)
 
 
@@ -156,12 +157,13 @@ def test_the_before_charges_figure_is_one_tap_from_the_headline(client, path):
 
 @pytest.mark.parametrize("path", ["/", "/mirror"])
 def test_the_before_charges_figure_is_the_files_own_to_the_rupee(client, path):
-    """Trade B alone: 300 in the file, 243.388634 after charges of 56.611366. The printed parts,
-    243 and 56, add up to 299; the figure before charges is still the file's 300."""
+    """Trade B alone: 300 in the file, 243.388634 after charges of 56.611366. The charges are
+    printed as the charges page prints them, before less after, each rounded once, half away from
+    zero: 300 - 243 (.39 down) = 57, so the printed parts, 243 and 57, add up to the file's 300."""
     rows = (_row("2024-10-01", "11:00:00", "BUY", 60), _row("2024-10-01", "11:30:00", "SELL", 63))
     send_file(client, ("\n".join((HEADER, *rows)) + "\n").encode())
     page = get(client, path)
-    assert "Charges (calculated, not from your broker): ₹56." in said(page)
+    assert "Charges (calculated, not from your broker): ₹57." in said(page)
     assert "Before charges: +₹300." in before_tap(page)
 
 
@@ -196,8 +198,8 @@ def test_the_charges_step_says_before_the_charges_and_after(client, engine):
     send_file(client)
     page = said(get(client, f"/imports/{the_import(engine)}/charges"))
     assert "Before charges −₹400" in page
-    assert "Charges (calculated, not from your broker) ₹110" in page
-    assert "After charges −₹510" in page
+    assert "Charges (calculated, not from your broker) ₹111" in page
+    assert "After charges −₹511" in page
 
 
 def test_the_step_asks_him_to_choose_what_he_pays(client, engine):
@@ -216,8 +218,8 @@ def test_a_tap_on_ten_rupees_moves_the_headline_to_the_hand_worked_figure(client
     )
     assert answer.status_code == 303
     home = get(client, "/")
-    assert net_shown(home) == "−₹463"
-    assert "Charges (calculated, not from your broker): ₹63." in said(home)
+    assert net_shown(home) == "−₹464"
+    assert "Charges (calculated, not from your broker): ₹64." in said(home)
     assert BEFORE in before_tap(home)
     page = get(client, f"/imports/{the_import(engine)}/charges")
     pressed = re.findall(r'<button[^>]*aria-pressed="true"[^>]*value="(\d+)"', page)
@@ -344,7 +346,7 @@ def test_a_trader_whose_figures_change_is_told_once(client, engine, monkeypatch)
     assert TOLD not in said(home)  # nothing has changed yet
     assert read_again(client, the_import(engine)).status_code == 303
     changed = get(client, "/")
-    assert net_shown(changed) == "−₹510"
+    assert net_shown(changed) == "−₹511"
     assert TOLD in said(changed)
     assert isinstance(_told_at(engine), datetime)
     assert TOLD not in said(get(client, "/"))
@@ -400,13 +402,13 @@ def test_home_folds_the_charges_into_one_line_that_opens_to_them(client):
     """rikk's seventh review of Scope home (26 Dec 2026): the charges and their caveats were five
     lines above the result; one line now, opening to the signed lines. Moved by hand (Scope's
     first page as one story, the same day): the line is the Charges row of Where the money went,
-    "Charges, calculated −₹110" (LABEL's figure, worked by hand above), under the result, and
+    "Charges, calculated −₹111" (LABEL's figure, worked by hand above), under the result, and
     "How the charges were counted" opens to the signed lines."""
     send_file(client)
     home = client.get("/mirror").text
     row = re.search(r'<div class="home-money__row" data-money="charges">(.*?)</div>', home, re.S)
     assert row, "Where the money went has no Charges row"
-    assert said(row.group(1)) == "Charges, calculated −₹110"
+    assert said(row.group(1)) == "Charges, calculated −₹111"
     at = home.index('<details class="home-money__how"')
     fold = home[at : home.index("</details>", at)]
     assert "How the charges were counted" in fold

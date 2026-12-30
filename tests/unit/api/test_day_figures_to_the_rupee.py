@@ -2,24 +2,28 @@
 it opens, to the rupee (the rest of TICKET-1358).
 
 Two made-up records. A trade's printed figure is the step between its day's running result before
-and after it, in the order the day's trades closed, both cut toward zero.
+and after it, in the order the day's trades closed, each rounded once, half away from zero.
 
 MIXED: 20 weekdays from Monday 7 September 2026, each with, in the order they close,
     A  NIFTY option       +20.15     running  +20.15 ->  20    A = 20
-    B  BANKNIFTY option  -100.60     running  -80.45 -> -80    B = -100
-    C  NIFTY option       +50.70     running  -29.75 -> -29    C = +51
-and on each Monday and Wednesday (8 days) a NIFTY option held to the next morning:
-    H                     -30.45     running  -60.20 -> -60    H = -31
+    B  BANKNIFTY option  -100.60     running  -80.45 -> -80    B = -80 - 20 = -100
+    C  NIFTY option       +50.70     running  -29.75 -> -30    C = -30 - (-80) = +50
+and on each Monday and Wednesday (8 days) a fourth, a NIFTY option closed the same afternoon:
+    H                     -30.45     running  -60.20 -> -60    H = -60 - (-30) = -30
+Every trade closes the day it opened, so every figure below counts all of them.
 So, by the figures the trades lists print:
-    NIFTY's cell on a worst day   20 + 51 = +71              (exact +70.85 cut: +70)
-    days of 3 trades closed (12)  12 x -29 = -348            (exact 12 x -29.75: -357)
-    days of 4 trades closed (8)   8 x (-29 - 31) = -480      (exact 8 x -60.20: -481)
+    BANKNIFTY's cell on a worst day  -100                       (exact -100.60 rounded: -101)
+    days of 3 trades closed (12)     12 x -30 = -360            (exact 12 x -29.75 = -357)
+    days of 4 trades closed (8)      8 x -60 = -480             (exact 8 x -60.20 = -481.60: -482)
+The worst days are the five earliest of the eight days of -60.20, and on each NIFTY's cell is
+A + C + H = 20 + 50 - 30 = +40.
 
 HELD: every trade held past its day, so the page reads them by the day they closed, which gathers
-trades opened on different days. 4 weeks, each with
-    Monday    NIFTY option  -10.60  }  both close Wednesday: -10 - 10 = -20   (exact -21)
+trades opened on different days. Each trade is alone on the day it opened, so it prints its own
+net rounded once, half away from zero: -10.60 -> -11, +20.60 -> +21. 4 weeks, each with
+    Monday    NIFTY option  -10.60  }  both close Wednesday: -11 - 11 = -22   (exact -21.20: -21)
     Tuesday   a share       -10.60  }
-    Wednesday a share       +20.60  }  both close Friday:    +20 + 20 = +40   (exact +41)
+    Wednesday a share       +20.60  }  both close Friday:    +21 + 21 = +42   (exact +41.20: +41)
     Thursday  NIFTY option  +20.60  }
 """
 
@@ -88,7 +92,7 @@ def _mixed() -> list[mx.Trip]:
         out.append(_trip(f"b{i:02d}", day, "10:05", "-100.60", "BANKNIFTY"))
         out.append(_trip(f"c{i:02d}", day, "14:10", "50.70"))
         if day.weekday() in (0, 2):
-            out.append(_trip(f"h{i:02d}", day, "15:00", "-30.45", days_held=1))
+            out.append(_trip(f"h{i:02d}", day, "15:00", "-30.45"))
     return out
 
 
@@ -135,7 +139,7 @@ def _cells(record: Record) -> list[dict]:
 # ---------- Day tiles ----------
 
 
-@pytest.mark.parametrize(("key", "expected"), [("best_day", 40), ("worst_day", -20)])
+@pytest.mark.parametrize(("key", "expected"), [("best_day", 42), ("worst_day", -22)])
 def test_a_day_tile_prints_the_total_of_the_trades_it_opens(key, expected):
     tile = N.build(HELD.trips, {}, gross=True, nets=HELD.nets)["tiles"][key]
     assert printed(tile["value"]) == HELD.opened_total(tile["href"]) == expected
@@ -147,13 +151,13 @@ def test_a_day_tile_prints_the_total_of_the_trades_it_opens(key, expected):
 def test_every_calendar_cell_prints_the_total_of_the_trades_it_opens():
     cells = _cells(HELD)
     assert [printed(c["net"]) for c in cells] == [HELD.opened_total(c["href"]) for c in cells]
-    assert sorted({printed(c["net"]) for c in cells}) == [-20, 40]
+    assert sorted({printed(c["net"]) for c in cells}) == [-22, 42]
 
 
 def test_the_calendar_s_short_figure_and_text_table_say_the_same_rupees():
     cal = N.calendar(HELD.trips)
-    assert {c["short"].value for c in _cells(HELD)} == {"−20", "+40"}
-    assert "−₹20" in cal["table"] and "+₹40" in cal["table"]
+    assert {c["short"].value for c in _cells(HELD)} == {"−22", "+42"}
+    assert "−₹22" in cal["table"] and "+₹42" in cal["table"]
     assert "₹21" not in cal["table"] and "₹41" not in cal["table"]
 
 
@@ -164,7 +168,7 @@ def test_each_worst_day_prints_the_total_of_the_trades_it_opens():
     days = N.worst_books(HELD.trips)["days"]
     assert len(days) == 4
     for d in days:
-        assert printed(d["net"]) == HELD.opened_total(d["href"]) == -20
+        assert printed(d["net"]) == HELD.opened_total(d["href"]) == -22
 
 
 def test_each_book_on_a_worst_day_is_the_total_of_the_trades_it_opens():
@@ -173,7 +177,7 @@ def test_each_book_on_a_worst_day_is_the_total_of_the_trades_it_opens():
     assert cells
     assert [printed(c["net"]) for c in cells] == [MIXED.opened_total(c["href"]) for c in cells]
     assert {(c["book"], printed(c["net"])) for c in cells} == {
-        ("NIFTY options", 71),
+        ("NIFTY options", 40),
         ("BANKNIFTY options", -100),
     }
 
@@ -185,7 +189,7 @@ def _thirds():
     return {t["value"]: t for t in N.day_trades(MIXED.trips)["thirds"]}
 
 
-@pytest.mark.parametrize(("third", "expected"), [("3", -348), ("4", -480)])
+@pytest.mark.parametrize(("third", "expected"), [("3", -360), ("4", -480)])
 def test_a_days_by_trade_count_row_prints_the_total_of_the_trades_it_opens(third, expected):
     row = _thirds()[third]
     assert printed(row["net"]) == MIXED.opened_total(row["href"]) == expected
@@ -195,7 +199,7 @@ def test_the_behaviour_hero_prints_the_same_rows_to_the_same_rupee():
     """The hero draws Your numbers' own groups, with the same links."""
     block = H._behaviour_days(H.Record(trips=MIXED.trips, imp=IMP, context=MIXED.ctx, expiries={}))
     seen = [(printed(side.net), MIXED.opened_total(side.href)) for side in block.sides]
-    assert seen == [(-480, -480), (-348, -348)]
+    assert seen == [(-480, -480), (-360, -360)]
 
 
 # ---------- Gate 2: one day, one figure, wherever it is printed ----------

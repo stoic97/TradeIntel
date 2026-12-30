@@ -1,12 +1,12 @@
-"""A made-up two-book record where a Crude options hour cuts differently along the whole day and
-along Crude options' own day: 4 weekdays, each with two trades, closed in this order:
+"""A made-up two-book record where a Crude options hour rounds differently along the whole day
+and along Crude options' own day: 4 weekdays, each with two trades, closed in this order:
     N  NIFTY options     10:05-10:20   +0.60
     C  Crude options     20:10-20:20   -100.30   (MCX evening)
-Worked by hand:
-    the whole day   running +0.60 -> 0, then -99.70 -> -99    C would print -99
+Worked by hand, each rupee rounded once, half away from zero:
+    the whole day   running +0.60 -> 1, then -99.70 -> -100   C would print -101
     Crude's day     running -100.30 -> -100                   C prints -100
-So Crude options at 20:00 (4 trades) prints -400 (the whole day's cut would give -396, the
-exact sum -401.20 cut once -401).
+So Crude options at 20:00 (4 trades) prints -400 (the whole day's steps would give -404, the
+exact sum -401.20 rounded once -401).
 """
 
 from __future__ import annotations

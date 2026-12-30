@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from services.production.api import charges_words
+from services.production.api import charges_view, charges_words
 from services.production.charges import brokerage, record
 from services.production.ctr.intake import outcomes
 
@@ -36,7 +36,7 @@ def of(sess, imp, trips=None) -> dict | None:
         before = sum((t.gross for t in trips), Decimal(0))
         total = before - sum((t.net for t in trips), Decimal(0))
     return {
-        **_total(sess, imp, total),
+        **_total(sess, imp, charges_view.between(before, before - total)),
         "before": before,
         "after": before - total,
         "brokerage_href": f"/imports/{imp.id}/charges" if preset_of(imp) else None,

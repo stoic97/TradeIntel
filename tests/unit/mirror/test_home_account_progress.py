@@ -62,26 +62,27 @@ def text(html: str) -> str:
 
 # ---------- 1. one figure: Net P&L, the chart's last close and its tag ----------
 
-# Worked by hand before the run. Net P&L is the record's result added up exact and cut once
-# toward zero, the figure Scope's dial and After charges print (mx.period_result):
-#   100.60 + 50.60 - 30.30 = 120.90 -> printed +120.
-# Each trade cut on its own along its day would add up to 100 + 51 - 30 = 121 instead.
-PAISE = [trip(0, "100.60"), trip(31, "50.60"), trip(0, "-30.30", day=1)]
+# Worked by hand before the run. Net P&L is the record's result added up exact and rounded once,
+# half away from zero, the figure Scope's dial and After charges print (mx.period_result):
+#   100.60 + 50.60 - 30.70 = 120.50 -> half way, away from zero: printed +121.
+# Each trade rounded on its own along its day would add up to 120 instead: day one runs 100.60
+# -> 101, then 151.20 -> 151, so 101 and 50; day two -30.70 -> -31; 101 + 50 - 31 = 120.
+PAISE = [trip(0, "100.60"), trip(31, "50.60"), trip(0, "-30.70", day=1)]
 
 
 def test_net_kpi_is_the_record_cut_once():
     k = HP.kpis(PAISE)
-    assert k["net"] == D("120.90")
-    assert formatting.rupees(k["net"]) == "+₹120"
+    assert k["net"] == D("120.50")
+    assert formatting.rupees(k["net"]) == "+₹121"
     assert k["net_href"] == "/mirror/fact/risk/trades"
 
 
 def test_the_charts_last_close_and_its_tag_are_the_net_kpi():
     view = HP.candles(PAISE, Imp(), None, "d", calculated=False)
     assert view["enough"]
-    assert formatting.rupees(view["run"].candles["day"][-1].close) == "+₹120"
+    assert formatting.rupees(view["run"].candles["day"][-1].close) == "+₹121"
     svg = str(view["chart"])
-    assert formatting.rupees(D(120)) in text(svg)  # the last value's tag
+    assert formatting.rupees(D(121)) in text(svg)  # the last value's tag
     assert str(view["chart_wide"]).count("hy-candle ") == 2  # one candle a day, no volume bars
     assert "hy-vol" not in svg
 
@@ -164,7 +165,8 @@ def test_edge_puts_the_side_that_made_more_first_and_opens_its_hero():
 
 # Ruled on 1364 (comment 18928): the chip shows only when its better side made money. Worked by
 # hand: +400 and -900 -> shown, +400 first; -100 and -900 -> hidden (the better side lost);
-# +0.60 and -50 -> hidden (the better side prints ₹0); +1 and -50 -> shown (prints +₹1).
+# +0.40 and -50 -> hidden (the better side prints ₹0: .40 is under half); +1 and -50 -> shown
+# (prints +₹1).
 def test_edge_shows_only_when_its_better_side_made_money():
     def edge(a, b):
         return HP.finding(
@@ -173,7 +175,7 @@ def test_edge_shows_only_when_its_better_side_made_money():
 
     assert edge(-900, 400) is not None
     assert edge(-900, -100) is None
-    assert edge(-50, "0.60") is None
+    assert edge(-50, "0.40") is None
     assert edge("-50", 1) is not None
 
 

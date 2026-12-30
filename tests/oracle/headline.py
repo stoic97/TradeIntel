@@ -141,3 +141,25 @@ def _round_paisa(value: Fraction | None) -> str | None:
         return None
     half = Fraction(1, 2) if value >= 0 else Fraction(-1, 2)
     return _two(int(value * 100 + half))
+
+
+def _whole(value: Fraction) -> int:
+    """To the rupee, half away from zero (definitions 1, rounding)."""
+    half = Fraction(1, 2) if value >= 0 else Fraction(-1, 2)
+    return int(value + half)
+
+
+def printed(raw_trades: list[dict]) -> dict:
+    """The rupee figures as a page prints them: each worked exactly, then rounded once to the
+    rupee, half away from zero. The charges are what lies between the two printed ends (Before
+    less After), so the printed lines add up (definitions 18, "added as printed")."""
+    trades = [_read(t) for t in raw_trades]
+    before = _whole(sum((t["gross"] for t in trades), Fraction(0)))
+    after = _whole(sum((t["net"] for t in trades), Fraction(0)))
+    return {
+        "gross": str(before),
+        "charges": str(before - after),
+        "net": str(after),
+        "best_trade": str(_whole(max(t["net"] for t in trades))),
+        "worst_trade": str(_whole(min(t["net"] for t in trades))),
+    }

@@ -18,7 +18,8 @@ Through a real upload. Synthetic rows, worked by hand, a unit of 100 unless it s
 
 Six trades in the record's reading: A, D, E and F made money, B and C lost.
 
-After charges [TICKET-1111]: the rows show NET (gross - fees), whole rupees cut toward zero.
+After charges [TICKET-1111]: the rows show NET (gross - fees), whole rupees, rounded once
+half away from zero.
 Per trip fees = buy side (0.000418*Vb exchange + 0.000001*Vb SEBI + 0.00003*Vb stamp + 18% GST
 on exchange+SEBI) + sell side (0.0005*Vs CTT + 0.000418*Vs + 0.000001*Vs + 18% GST on those two)
 + brokerage 40 + GST 7.20 (MCX options, Dhan). Vb, Vs = buy / sell value of the trip.
@@ -216,9 +217,9 @@ def test_a_result_against_premium_carries_its_sign(value, want):
 @pytest.mark.parametrize(
     ("value", "want"),
     [
-        (Decimal("0.96"), "+₹0.96"),
+        (Decimal("0.40"), "+₹0.40"),  # under half: ₹0 as a rupee, so its paise are kept
         (Decimal("-0.40"), "−₹0.40"),
-        (Decimal("250.75"), "+₹250"),
+        (Decimal("250.75"), "+₹251"),  # past half: the nearer rupee
         (Decimal(0), "₹0"),
     ],
 )

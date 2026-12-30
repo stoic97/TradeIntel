@@ -41,14 +41,18 @@ DESKTOP_ON_MAIN = {  # each page's desktop dial on main before this change (test
     # page "Held past the day", not "Held overnight" (one held set); nothing else.
     # Changed by hand, with test_phone_dial_list's: each two-sided wedge prints its figure a
     # trade, "a trade" under it (Scope's first page as one story, 26 Dec 2026).
-    "/mirror": "2094b428e0af0e40818b35cee5a6a42a662ba4b0d9f1cf7957c7a6e2baa9f0a7",
+    # Changed by hand: only rupee figures move, rounded once half away from zero (diffed).
+    "/mirror": "b336b61df7f64ce6aa1aae5ab0072968de7611ba892b4d938e6c24be68ec679c",
     # Changed by hand, with test_phone_dial_list's: the worst days' wedge says the five days' sum
     # as the five day figures printed under it add up.
     # The other days count same-day trades only, since the best-and-worst-days fix.
-    "/mirror/chapter/1": "7dd0b0e2fadb4cb5f9df71f7444847f0093976d9a59b0b15344caf2ae8eb64d7",
+    # Changed by hand: only rupee figures move, rounded once half away from zero (diffed).
+    "/mirror/chapter/1": "713203b95b32bfeb2ae2b235124c366660125490724bced9b2d22d9e4e509001",
     # Changed by hand: the clock's costliest hour prints the total of the trades it opens.
-    "/mirror/chapter/2": "2cbfe3bd42efd688dae223812697b9ce05e2f7feec58ff7abedb5bbd3c2d3fd8",  # held's and strikes' wedges
-    "/mirror/chapter/3": "0e9667d6857516233f5c1cd2642be0e90ce8a70a5d5a145753e0857ae9ddddc0",  # TICKET-1214: unworked wedge's words
+    # Changed by hand: only rupee figures move, rounded once half away from zero (diffed).
+    "/mirror/chapter/2": "52b281c49b524adb147ea6ef2ab9b3ad394e3023c4e9fe6cff0067afe4db126d",  # held's and strikes' wedges
+    # Changed by hand: only rupee figures move, rounded once half away from zero (diffed).
+    "/mirror/chapter/3": "650f08d86e7c4b40da9eadb8c4b194d145ef966b55f1bceca73847b060317c65",  # TICKET-1214: unworked wedge's words
     "/mirror/chapter/4": "bcfed94c9cbbff5e1e5bd9d928a4d26731055ae99423a8ca1348d72550cbb572",
 }
 
@@ -169,9 +173,10 @@ def test_the_phone_hub_centre_is_short_and_read_out_whole(demo):
     assert ">−₹47.8k<" in phone
     assert (
         'aria-label="The Scope: Behaviour, Decisions, Wins and losses and Clock, around your '
-        "result. −₹47,780 your result, before charges" in phone
+        "result. −₹47,781 your result, before charges" in phone
     )
-    assert ">−₹47,780<" in desk
+    # The demo's whole-period result is -47,780.75: past half, away from zero, -₹47,781.
+    assert ">−₹47,781<" in desk
 
 
 # ---------- nothing overlaps ----------

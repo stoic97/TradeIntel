@@ -371,7 +371,8 @@ def test_there_are_twenty_two_fact_pages():
 
 def test_the_hiding_pages_figures_at_a_made_up_loss_are_each_one_non_breaking_figure():
     row = scope_facts._previous_rows({"previous_result": [_made_up_loss()]})["Crude options"][0]
-    for figure, written in (("record", "−₹48,210"), ("then", "−₹12,345")):
+    # -48,210.40 is under half: -₹48,210. -12,345.67 is past half: away from zero, -₹12,346.
+    for figure, written in (("record", "−₹48,210"), ("then", "−₹12,346")):
         html = str(row[figure])
         unit = re.search(r'<span class="num num--loss">(.*?)</span>', html, flags=re.DOTALL)
         assert unit, f"{figure}: {html}"
@@ -482,7 +483,7 @@ def test_the_hiding_page_as_rendered_at_a_made_up_loss_writes_each_figure_whole(
     monkeypatch.setattr(mx, "previous_result_figures", lambda *a, **k: made_up)
     html = _demo_client().get("/mirror/fact/hidden").text
     text = re.sub(r"<[^>]+>", "", html)
-    for written in ("−₹48,210", "−₹12,345", "−₹7,020", "−₹3,105"):
+    for written in ("−₹48,210", "−₹12,346", "−₹7,020", "−₹3,105"):  # rounded as above
         assert written in text, written
         unit = re.search(
             r'<span class="num num--loss">((?:(?!</span>).)*?' + written[2:] + r".*?)</span>",

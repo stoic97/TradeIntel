@@ -644,10 +644,12 @@ def day_trades_title() -> str:
 def day_trades(trips: list[mx.Trip], nets: dict[str, Decimal] | None = None) -> dict:
     """Your days by how many trades you took: his days in thirds at his own cut points, and for
     each third its days, trades, result and how many of a hundred days made money. A result is
-    the total of the trades the row opens, each as printed (``nets``, as ``_printed`` reads it)."""
+    the total of the trades the row opens, each as printed (``nets``, as ``_printed`` reads it).
+    Same-day trades only, as every figure on this page (``same_day_or_every``)."""
     printed = _printed(trips, nets)
-    thirds, choice = TL.day_thirds(trips)
-    days = _closed_days(trips)
+    same = same_day_or_every(trips)
+    thirds, choice = TL.day_thirds(same)
+    days = _closed_days(same)
     out = []
     for place, (value, label, _lo, _hi) in enumerate(thirds):
         mine = {d: ts for d, ts in days.items() if choice[ts[0].trip_id][0] == place}

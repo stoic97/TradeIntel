@@ -78,16 +78,8 @@ def _production(raw: list[dict]) -> dict:
     }
 
 
-SUPERSEDED = "one_position_over_several_fills"
-"""Worked by hand as a trip for each lot a close reaches. The founder ruled on TICKET-1371 (F2)
-that a close is one trip, entered when the oldest lot was. Its assertion is unchanged and is
-skipped for this case; ``a_close_over_two_lots_is_one_trip`` holds the ruled reading."""
-
-
 @pytest.mark.parametrize("name", NAMES)
 def test_the_oracle_equals_the_arithmetic_worked_by_hand(name):
-    if name == SUPERSEDED:
-        pytest.skip("superseded by the founder's ruling on F2: one trip for each closing fill")
     case = CASES["cases"][name]
     assert pairing.pair(case["fills"]) == case["expected"]
 

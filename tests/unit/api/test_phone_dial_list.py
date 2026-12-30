@@ -76,18 +76,22 @@ ON_MAIN = {
         # Changed by hand, phone and desktop (Scope's first page as one story, 26 Dec 2026): a
         # wedge with two sides prints its lower side's figure a trade, "a trade" under it, so
         # only the centre prints a whole result; test_scope_first_page_story pins it.
-        "d10525b0ae7b84ae318071a96f383f9da630f937b6ea0550464fbdb348bf6ee9",
+        # Changed by hand: only rupee figures move, rounded once half away from zero (diffed).
+        "7a1fa66984c8e90c04c432bcac1138eebabd614b0be7aba69b5ef57ce1cb387d",
         # Changed by hand: the Clock wedge prints its hour as the trades list it opens totals it
         # (each trade's printed figure added up), not the exact sum cut once.
-        "2094b428e0af0e40818b35cee5a6a42a662ba4b0d9f1cf7957c7a6e2baa9f0a7",
+        # Changed by hand: only rupee figures move, rounded once half away from zero (diffed).
+        "b336b61df7f64ce6aa1aae5ab0072968de7611ba892b4d938e6c24be68ec679c",
     ],
     # Changed by hand, both: the worst days' wedge says the five days' sum as the five day
     # figures printed under it add up (each trade's printed figure added up), not the exact sum
     # cut once; the other days are what is left of the whole period beside it.
     "/mirror/chapter/1": [
         # The other days on chapter 1's worst-days wedge count same-day trades only, since the best-and-worst-days fix.
-        "066c43e22e4a094ff0fce5afedefa33c4c1f9d59092be4442e75ea2d11213891",  # phone: 1027 shortens a five-digit best trade
-        "7dd0b0e2fadb4cb5f9df71f7444847f0093976d9a59b0b15344caf2ae8eb64d7",
+        # Changed by hand: only rupee figures move, rounded once half away from zero (diffed).
+        "9d85074596e01658358fc3dc1f86bd1c9888585f4486e07ad9464c5cefcfba56",  # phone: 1027 shortens a five-digit best trade
+        # Changed by hand: only rupee figures move, rounded once half away from zero (diffed).
+        "713203b95b32bfeb2ae2b235124c366660125490724bced9b2d22d9e4e509001",
     ],
     # Chapter 2 reads one more page (TICKET-899): the phone dial's line says "of 5", the desktop
     # dial gains a wedge for The minute before you bought (1001 added the one before it), and the
@@ -96,14 +100,18 @@ ON_MAIN = {
     # expiries ("of 7"), and the desktop dial gains their wedges.
     "/mirror/chapter/2": [
         # Changed by hand, both: the clock's costliest hour prints the total of the trades it opens.
-        "4263a6fddaa5f2b196c02590dc38e222a2f0640661f53d28b5177c9c55a74de6",
-        "2cbfe3bd42efd688dae223812697b9ce05e2f7feec58ff7abedb5bbd3c2d3fd8",
+        # Changed by hand: only rupee figures move, rounded once half away from zero (diffed).
+        "95c7c3e05f53d3c286a371f18a2d05e5472f1ef0a7a196df24ceb01c73579c60",
+        # Changed by hand: only rupee figures move, rounded once half away from zero (diffed).
+        "52b281c49b524adb147ea6ef2ab9b3ad394e3023c4e9fe6cff0067afe4db126d",
     ],
     "/mirror/chapter/3": [
-        "0b4d33f2c26804f70b0642e004fa0e016d9d816700ac684d1a66847f335c02f9",
+        # Changed by hand: only rupee figures move, rounded once half away from zero (diffed).
+        "d839ba4634342b5e7f80f6770d12496e2fe52f860885c5956bec4367ac7fcd66",
         # Desktop: three more wedges since What you do next (1006), and a sixth for After
         # you closed; the phone dial is main's.
-        "0e9667d6857516233f5c1cd2642be0e90ce8a70a5d5a145753e0857ae9ddddc0",  # TICKET-1214: After you closed's words
+        # Changed by hand: only rupee figures move, rounded once half away from zero (diffed).
+        "650f08d86e7c4b40da9eadb8c4b194d145ef966b55f1bceca73847b060317c65",  # TICKET-1214: After you closed's words
     ],
     "/mirror/chapter/4": [
         "159ca3ccb811dc84ab6e50a517d6ddc43277622f20d0ce5dca65e96e71fc65d9",
@@ -120,11 +128,13 @@ CHAPTERS_ON_MAIN = {
         2,
         "desktop",
     ): "f709d3ec4b45ce4cfbc165428c159390675518b9f9334ccef16a0b3cab48df2a",  # 1001's, 899's, held's, strikes' wedges
-    (3, "phone"): "0b5658b2d2a33fdaad899ab0388ca458ea5efd4f712b840a15668d470df409f7",
+    # Changed by hand: only rupee figures move, rounded once half away from zero (diffed).
+    (3, "phone"): "4d1db9c1fa743816755c629a866787f7235de2534348eb876d39055f2101abca",
     (
         3,
         "desktop",
-    ): "da8ba225cdfbce11764d208a3eb4085f7c15a186d0991a46b81f2a8fa4c89886",  # six wedges (After you closed); back in one per prior (B1 parity); "after a loss, too few (needs 30)" (D9)
+        # Changed by hand: only rupee figures move, rounded once half away from zero (diffed).
+    ): "a209aff278f42819c9805e909000ba2e1a460964e52a61eedafb43abd7d997d7",  # six wedges (After you closed); back in one per prior (B1 parity); "after a loss, too few (needs 30)" (D9)
     (4, "phone"): "4b04bb18e7f1fa665e722a00f079c8dd4f5c1a0a83b40822b2b7cd622316fae3",
     (4, "desktop"): "255024f97536e6f44aaa175af79421bc03af6c9ebede556ba6159e68704a4196",
 }

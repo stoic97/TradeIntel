@@ -73,7 +73,15 @@
      "days_below": 2,
      "back": null
     }
-   }
+   },
+   "printed": {
+    "gross": "690",
+    "charges": "135",
+    "net": "555",
+    "best_trade": "960",
+    "worst_trade": "-319"
+   },
+   "printed_arithmetic": "gross 690.00 -> 690; net 554.75 -> 555 (.75 is past half); charges are 690 - 555 = 135; best 960.00; worst -318.50 -> -319 (half goes away from zero)"
   },
   "held_across_a_month_end": {
    "worked": [
@@ -142,7 +150,15 @@
      "days_below": 2,
      "back": null
     }
-   }
+   },
+   "printed": {
+    "gross": "-150",
+    "charges": "70",
+    "net": "-220",
+    "best_trade": "475",
+    "worst_trade": "-830"
+   },
+   "printed_arithmetic": "all whole rupees already: -150, -220, charges -150 - (-220) = 70, best 475, worst -830"
   },
   "a_record_of_one_trade": {
    "worked": [
@@ -185,7 +201,15 @@
      "days_below": 0,
      "back": null
     }
-   }
+   },
+   "printed": {
+    "gross": "100",
+    "charges": "10",
+    "net": "90",
+    "best_trade": "90",
+    "worst_trade": "90"
+   },
+   "printed_arithmetic": "100.00, 90.00, charges 100 - 90 = 10; the one trade is both best and worst, 90"
   },
   "a_day_of_only_losses_with_paise": {
    "worked": [
@@ -237,7 +261,15 @@
      "days_below": 1,
      "back": null
     }
-   }
+   },
+   "printed": {
+    "gross": "-151",
+    "charges": "15",
+    "net": "-166",
+    "best_trade": "-56",
+    "worst_trade": "-110"
+   },
+   "printed_arithmetic": "gross -150.65 -> -151; net -165.72 -> -166; charges -151 - (-166) = 15 (exact 15.07); best -55.57 -> -56; worst -110.15 -> -110"
   },
   "a_fall_that_recovers_and_a_tie": {
    "worked": [
@@ -310,7 +342,15 @@
      "days_below": 1,
      "back": "2026-11-10"
     }
-   }
+   },
+   "printed": {
+    "gross": "450",
+    "charges": "0",
+    "net": "450",
+    "best_trade": "300",
+    "worst_trade": "-100"
+   },
+   "printed_arithmetic": "whole rupees: 450, 450, charges 0, best 300, worst -100"
   }
  }
 }

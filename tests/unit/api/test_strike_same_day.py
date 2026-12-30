@@ -103,19 +103,26 @@ def test_chapter_three_compares_the_same_same_day_trades():
 @pytest.mark.parametrize(
     ("value", "written"),
     [
-        (Decimal("0.96"), "+₹0.96"),
-        (Decimal("-0.5"), "−₹0.50"),
-        (Decimal("0.961"), "+₹0.96"),
+        (Decimal("0.40"), "+₹0.40"),
+        (Decimal("-0.49"), "−₹0.49"),
+        (Decimal("0.401"), "+₹0.40"),
     ],
 )
 def test_a_trade_under_a_rupee_shows_its_paise(value, written):
-    """A win of 96 paise written as ₹0 reads as a winner that made nothing."""
+    """A win of 40 paise written as ₹0 reads as a winner that made nothing. Under half a rupee
+    each rounds to ₹0, so its paise are kept; 0.401 to the paisa is 0.40."""
     assert formatting.rupees_on_a_trade(value) == written
 
 
 @pytest.mark.parametrize(
     ("value", "written"),
-    [(Decimal(0), "₹0"), (Decimal("1.96"), "+₹1"), (Decimal("-12345.6"), "−₹12,345")],
+    [
+        (Decimal(0), "₹0"),
+        (Decimal("1.96"), "+₹2"),  # past half: the nearer rupee, 2
+        (Decimal("-12345.6"), "−₹12,346"),  # past half: away from zero
+        (Decimal("0.96"), "+₹1"),  # past half: a rupee, so no paise to keep
+        (Decimal("-0.50"), "−₹1"),  # half way: away from zero, a rupee
+    ],
 )
 def test_every_other_trade_reads_as_before(value, written):
     assert formatting.rupees_on_a_trade(value) == written
@@ -133,8 +140,8 @@ def test_the_trade_card_uses_it():
     assert formatting.rupees_on_a_trade(Decimal(0)) == "₹0"
 
 
-def test_totals_keep_the_whole_rupee_cut():
-    assert formatting.rupees(Decimal("0.96")) == "₹0"
+def test_totals_keep_the_whole_rupee():
+    assert formatting.rupees(Decimal("0.40")) == "₹0"  # under half: 0, and no paise on a total
 
 
 @pytest.mark.parametrize(

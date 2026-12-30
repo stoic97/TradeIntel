@@ -47,6 +47,10 @@
     {#- The Total: the figure that opened this list (rikk's ruling of 26 Dec 2026). #}
     {%- if listing.net_total is not none %}
     <p class="trade-total"><span class="trade-total__label">Total{% if listing.pages > 1 %}, all <span class="num">{{ Figure(listing.shown, unit_noun())|count }}</span> {{ unit_noun(listing.shown) }}{% endif %}</span> <span class="num num--{{ listing.net_total|tone }}">{{ Figure(listing.net_total, "rupees")|rupees }}</span></p>
+    {#- Only where the rows as printed don't add up to the Total (rikk's ruling of 28 Dec 2026). #}
+    {%- if listing.rows_miss_total %}
+    <p class="trade-total__note body-small">Each trade is rounded to the rupee; the total is worked exactly.</p>
+    {%- endif %}
     {%- endif %}
     {%- if listing.pages > 1 %}
     <nav class="trade-pager" aria-label="More trades">
