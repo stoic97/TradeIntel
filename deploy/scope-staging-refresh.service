@@ -1,0 +1,42 @@
+# /etc/systemd/system/scope-staging-refresh.service
+#
+# The nightly staging refresh (TICKET-1442): one run of the kept copy of
+# deploy/refresh-staging.sh, with no argument, so staging takes origin/main, exactly as a
+# refresh by hand with no argument does. Started by scope-staging-refresh.timer at 02:00
+# India time. While /etc/scope/staging-pin exists (the founder's, while a train is pinned)
+# the run changes nothing and prints one line saying staging is pinned; a refresh by hand
+# never reads that file. Anything a tester left on staging is gone after the run.
+#
+# It runs as root, as the script must (it stops and starts scope-staging, and only root
+# reads the test-account seed file). It can write only /srv/scope-staging and a private
+# /tmp: production's checkout, data and backups are read-only to it, and it reads no key
+# file of its own. The script reads staging's own /etc/scope/staging.env for the re-seed,
+# as a refresh by hand does. No market or broker sync runs from it.
+
+[Unit]
+Description=PlusEV Scope staging, refreshed to origin/main (one nightly run)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/refresh-staging
+
+# How the script tells the night from a refresh by hand: only this run honours the pin file.
+Environment=REFRESH_STAGING_NIGHTLY=1
+# uv keeps no cache under /root (read-only here); it downloads what changed to the private /tmp.
+Environment=UV_NO_CACHE=1
+
+# Never near market hours: started at 02:00, stopped by 02:30 whatever it is doing. A
+# refresh takes a few minutes; one stopped this way names its step in the journal.
+TimeoutStartSec=30min
+Nice=10
+
+ProtectSystem=strict
+ReadWritePaths=/srv/scope-staging
+ProtectHome=read-only
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
