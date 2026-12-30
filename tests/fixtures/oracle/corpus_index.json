@@ -1,0 +1,141 @@
+{
+ "about": "Where each hard case and each broker reader is held by a hand-worked case. A reference is a file, and for a case file the name of the case in it. Every worked case has its arithmetic written out beside it. A hard case with no reference is listed under 'missing' with the reason; the guard reports it and does not fail until the corpus slice is done.",
+ "readers": {
+  "dhan_tradebook": {
+   "golden": "data/golden/dhan_tradebook_sample.ctr.json",
+   "worked_in": "tests/reproducibility/test_golden_dhan.py",
+   "hand_worked": true
+  },
+  "dhan_global": {
+   "golden": "data/golden/dhan_global_sample.ctr.json",
+   "worked_in": "tests/reproducibility/test_golden_dhan_global.py",
+   "hand_worked": true
+  },
+  "zerodha": {
+   "golden": "data/golden/zerodha_tradebook_sample.ctr.json",
+   "worked_in": "tests/reproducibility/test_golden_zerodha.py",
+   "hand_worked": true
+  },
+  "upstox": {
+   "golden": "data/golden/upstox_trades_sample.ctr.json",
+   "worked_in": "tests/reproducibility/test_golden_upstox.py",
+   "hand_worked": true
+  },
+  "angelone": {
+   "golden": "data/golden/angelone_trades_sample.ctr.json",
+   "worked_in": "tests/reproducibility/test_golden_angelone.py",
+   "hand_worked": true
+  },
+  "fyers": {
+   "golden": "data/golden/fyers_tradebook_sample.ctr.json",
+   "worked_in": "tests/reproducibility/test_golden_fyers.py",
+   "hand_worked": true
+  },
+  "groww": {
+   "golden": "data/golden/groww_orders_sample.ctr.json",
+   "worked_in": "tests/reproducibility/test_golden_groww.py",
+   "hand_worked": true
+  }
+ },
+ "hard_cases": {
+  "held overnight": [
+   {
+    "file": "tests/fixtures/oracle/headline_cases.json",
+    "case": "held_across_a_month_end"
+   },
+   {
+    "file": "tests/fixtures/oracle/dimension_case.json",
+    "case": "T5"
+   }
+  ],
+  "held across a month end": [
+   {
+    "file": "tests/fixtures/oracle/headline_cases.json",
+    "case": "held_across_a_month_end"
+   }
+  ],
+  "partial exits": [
+   {
+    "file": "tests/fixtures/oracle/pairing_cases.json",
+    "case": "partial_exits"
+   }
+  ],
+  "one position split across several fills": [
+   {
+    "file": "tests/fixtures/oracle/pairing_cases.json",
+    "case": "a_close_over_two_lots_is_one_trip"
+   },
+   {
+    "file": "tests/fixtures/oracle/pairing_cases.json",
+    "case": "one_position_over_several_fills"
+   }
+  ],
+  "options and futures": [
+   {
+    "file": "tests/fixtures/oracle/dimension_case.json",
+    "case": "book"
+   }
+  ],
+  "lots vs quantity": [
+   {
+    "file": "tests/fixtures/oracle/dimension_case.json",
+    "case": "usual_size"
+   }
+  ],
+  "a day with only losses": [
+   {
+    "file": "tests/fixtures/oracle/headline_cases.json",
+    "case": "a_day_of_only_losses_with_paise"
+   }
+  ],
+  "a record of one trade": [
+   {
+    "file": "tests/fixtures/oracle/headline_cases.json",
+    "case": "a_record_of_one_trade"
+   }
+  ],
+  "two brokers on the same day": [
+   {
+    "file": "tests/fixtures/oracle/dimension_case.json",
+    "case": "broker"
+   },
+   {
+    "file": "data/golden/across_brokers_sample.json"
+   }
+  ],
+  "paise that round differently": [
+   {
+    "file": "tests/fixtures/oracle/pairing_cases.json",
+    "case": "paise_that_do_not_divide"
+   },
+   {
+    "file": "tests/fixtures/oracle/headline_cases.json",
+    "case": "a_day_of_only_losses_with_paise"
+   }
+  ],
+  "Global Transactions vs Trade History": [
+   {
+    "file": "tests/unit/intake/test_joined_dhan_record.py"
+   }
+  ],
+  "expiry day": [
+   {
+    "file": "tests/fixtures/oracle/expiry_cases.json",
+    "case": "a_settlement_price_equal_to_the_worked_value"
+   },
+   {
+    "file": "tests/fixtures/oracle/expiry_cases.json",
+    "case": "a_settlement_price_that_differs_is_used_and_noted"
+   },
+   {
+    "file": "tests/fixtures/oracle/expiry_cases.json",
+    "case": "no_settlement_price_is_priced_from_the_close"
+   },
+   {
+    "file": "tests/fixtures/oracle/expiry_cases.json",
+    "case": "neither_is_left_out_and_counted"
+   }
+  ]
+ },
+ "missing": {}
+}
