@@ -8,6 +8,7 @@ are the gate's own (gate lines 1-3, approved 24 Dec 2026, comment 19301), typed 
 not read back from the runbooks.
 """
 
+import datetime
 import re
 from pathlib import Path
 
@@ -70,7 +71,7 @@ def test_step_f_makes_the_first_timer_line_part_of_a_complete_entry():
     assert "First-timer pass on production" in log_it  # points at the pass in uat-smoke.md
 
 
-def test_every_shipped_knowingly_item_names_an_owner_and_a_fix_by_date():
+def test_step_f_and_the_header_state_the_owner_and_fix_by_format():
     log_it = _flat(_section(DEPLOY, "### f. Log it", "### g. "))
     header = _flat(LOG[: LOG.index("\n---\n")])
     for text in (log_it, header):
@@ -92,3 +93,146 @@ def test_the_deploy_log_header_names_the_step_that_writes_it():
     header = LOG[: LOG.index("\n---\n")]
     assert "step f" in header  # "f. Log it"; g is the loop tracker
     assert "step g" not in header
+
+
+# ---------- rikk's review of 28 Dec (review 6526413581): the open items, parsed ----------
+#
+# Gate 3 says *every* Shipped knowingly item names an owner and a fix-by date. Old entries stay as
+# written, so the items still open are gathered in one list under the deploys.md header, and each
+# one is parsed here. The owners and dates below are rikk's answers of 30 Dec 2026 (Discord, 8:54),
+# typed from those answers before the list was written, not read back from it.
+
+OPEN_HEAD = "## Still open, shipped knowingly"
+CLOSED_LEAD = "**Closed:**"
+ITEM = re.compile(
+    r"^(?P<what>\S.*?) — owner: (?P<owner>[^\s,][^,]*), fix by: (?P<date>\d{4}-\d{2}-\d{2})$"
+)
+# The newest entry in deploys.md when the open list was written (the 23 Dec configuration entry).
+# Every entry after it carries owner and date on its own Shipped knowingly line.
+LIST_WRITTEN_AFTER = "2026-12-23"
+
+
+def _header() -> str:
+    return LOG[: LOG.index("\n---\n")]
+
+
+def _open_items(text: str) -> list[str]:
+    assert OPEN_HEAD in text, "deploys.md has no 'Still open, shipped knowingly' list"
+    rest = text[text.index(OPEN_HEAD) + len(OPEN_HEAD) :]
+    end = rest.find(CLOSED_LEAD)
+    body = rest if end < 0 else rest[:end]
+    items = re.split(r"^- ", body, flags=re.MULTILINE)[1:]
+    return [_flat(item) for item in items]
+
+
+def _item_problem(item: str) -> str | None:
+    """Why an open item is not complete, or None when it names an owner and a real date."""
+    found = ITEM.match(item)
+    if not found:
+        return "no '— owner: name, fix by: YYYY-MM-DD'"
+    try:
+        datetime.date.fromisoformat(found["date"])
+    except ValueError:
+        return f"fix by {found['date']} is not a date"
+    return None
+
+
+def _shipped_knowingly_problems(line: str) -> list[str]:
+    """The items of one entry's Shipped knowingly line that lack an owner or a date."""
+    if line.strip().rstrip(".") == "none":
+        return []
+    items = [i for i in re.split(r"(?<=\d{4}-\d{2}-\d{2})\s*[;.]\s*", line.strip()) if i]
+    return [f"{i!r}: {p}" for i in items if (p := _item_problem(i.rstrip(".")))]
+
+
+def _entries_after(day: str) -> list[tuple[str, str]]:
+    body = LOG[LOG.index("\n---\n") :]
+    parts = re.split(r"^### ", body, flags=re.MULTILINE)[1:]
+    out = []
+    for part in parts:
+        when = re.match(r"(\d{4}-\d{2}-\d{2})", part)
+        if when and when[1] > day:
+            out.append((when[1], part))
+    return out
+
+
+def test_the_checker_refuses_an_unowned_or_undated_item_and_takes_a_complete_one():
+    # Made-up items, so the parser is proved on text that is not the log.
+    assert _item_problem("a made-up item — owner: Asha, fix by: 2027-02-03") is None
+    assert _item_problem("a made-up item with nobody named") is not None
+    assert _item_problem("a made-up item — owner: , fix by: 2027-02-03") is not None
+    assert _item_problem("a made-up item — owner: Asha") is not None
+    assert _item_problem("a made-up item — owner: Asha, fix by: soon") is not None
+    assert _item_problem("a made-up item — owner: Asha, fix by: 2027-13-40") is not None
+    made_up = f"# Log\n\n{OPEN_HEAD}\n\n- one — owner: Asha, fix by: 2027-02-03\n- two, unowned\n\n{CLOSED_LEAD} three.\n"
+    assert _open_items(made_up) == ["one — owner: Asha, fix by: 2027-02-03", "two, unowned"]
+    assert _shipped_knowingly_problems("none") == []
+    assert (
+        _shipped_knowingly_problems(
+            "one — owner: Asha, fix by: 2027-02-03; two — owner: Ravi, fix by: 2027-02-04."
+        )
+        == []
+    )
+    assert (
+        len(_shipped_knowingly_problems("one — owner: Asha, fix by: 2027-02-03; two, unowned."))
+        == 1
+    )
+
+
+def test_the_open_list_sits_under_the_deploy_log_header():
+    header = _header()
+    assert OPEN_HEAD in header
+    intro = _flat(header[: header.index(OPEN_HEAD)])
+    assert "Still open, shipped knowingly" in intro, "the header's rule points at the open list"
+    assert "Entries older than this are left as they were written." not in intro, (
+        "the old line said nothing about where their open items went"
+    )
+
+
+def test_every_open_item_names_an_owner_and_a_valid_fix_by_date():
+    items = _open_items(_header())
+    assert items, "the open list is empty"
+    problems = [f"{i!r}: {p}" for i in items if (p := _item_problem(i))]
+    assert not problems, problems
+
+
+def test_the_open_list_holds_rikks_open_items_with_rikks_owners():
+    # rikk, 30 Dec 2026: a marker each open item carries, and its owner (names, never login ids).
+    expected = {
+        "SCOPE_MARKET_DIR": "Vishal",  # (1) 19 Dec, minute bars missing, 1409
+        "899": "Vishal",  # (2) needs minute bars, waits on 1409
+        "1161 and 1162": "rikk",  # (2)
+        "1210": "rikk",  # (3) the iPhone half
+        "912": "Vishal",  # (4) gate 5; (6) 912's UAT Fail folds into it
+        "require_reviewed": "rikk",  # (5) the broker connector
+        "1108": "Vishal",  # (7) now tracked by 1501
+    }
+    items = _open_items(_header())
+    assert len(items) == len(expected), items
+    for marker, owner in expected.items():
+        hits = [i for i in items if marker in ITEM.match(i)["what"]]
+        assert len(hits) == 1, (marker, hits)
+        assert ITEM.match(hits[0])["owner"] == owner, (marker, hits[0])
+    assert "1501" in next(i for i in items if "1108" in i)
+
+
+def test_the_closed_items_are_marked_closed_not_listed_open():
+    header = _header()
+    items = " ".join(_open_items(header))
+    closed = _flat(header[header.index(CLOSED_LEAD) :])
+    for ticket in ("1137", "1166", "1103", "1185", "1191", "1157", "1172", "1173", "1179", "1212"):
+        assert ticket in closed, ticket
+        assert ticket not in items, ticket
+
+
+def test_every_entry_after_the_open_list_names_owner_and_date_on_each_item():
+    problems = []
+    for day, entry in _entries_after(LIST_WRITTEN_AFTER):
+        if "- **Deployed:**" not in entry:
+            continue  # a configuration-only entry ships nothing
+        line = re.search(r"^- \*\*Shipped knowingly:\*\* (.+)$", entry, flags=re.MULTILINE)
+        if not line:
+            problems.append(f"{day}: no Shipped knowingly line")
+            continue
+        problems += [f"{day}: {p}" for p in _shipped_knowingly_problems(line[1])]
+    assert not problems, problems
