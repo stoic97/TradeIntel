@@ -1,0 +1,18 @@
+# /etc/systemd/system/scope-staging-refresh.timer
+#
+# Starts scope-staging-refresh.service (TICKET-1442) once a night at 02:00 India time. The
+# time carries its zone, so it is 02:00 IST on this UTC droplet (20:30 UTC the evening
+# before) whatever the box's own clock zone is. 02:00 is after MCX's evening session and
+# the 00:15 market sync, and hours before the market opens.
+# Persistent=false: a night the box was down is skipped, never caught up during the day.
+
+[Unit]
+Description=PlusEV Scope staging refresh, once a night at 02:00 IST
+
+[Timer]
+OnCalendar=*-*-* 02:00:00 Asia/Kolkata
+Persistent=false
+Unit=scope-staging-refresh.service
+
+[Install]
+WantedBy=timers.target

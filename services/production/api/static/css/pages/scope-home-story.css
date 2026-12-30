@@ -89,6 +89,8 @@
 
 /* A trade list's Total, under its trades (rikk's ruling of 26 Dec 2026). */
 .trade-total { display: flex; justify-content: space-between; gap: var(--space-3); margin: var(--space-3) 0 0; padding-top: var(--space-3); border-top: 1px solid var(--color-ink); font: 600 15px/22px var(--font-sans); }
+/* Under it, only where the rows as printed miss it: why (rikk's ruling of 28 Dec 2026). */
+.trade-total__note { margin: var(--space-1) 0 0; color: var(--color-muted); }
 
 /* Home: the money tile is one line that opens Scope's money beat; the result keeps its sign's colour. */
 .hs-spot--line { display: flex; align-items: center; justify-content: flex-start; min-height: var(--tap-min); text-align: left; }

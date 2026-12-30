@@ -958,6 +958,9 @@ def listing(
     chosen = {f["name"]: c for f in drawn for c in f["choices"] if c["selected"]}
     picked = {name: c["value"] for name, c in chosen.items()}
     total = list_total(key, ctx, picked, shown) if shown else None
+    # Each row keeps its own figure and the Total is worked exactly, so the rows can miss it by a
+    # rupee or two; the page says so only where they do (rikk's ruling of 28 Dec 2026).
+    rows_miss_total = total is not None and S.printed_sum(shown, S.printed_for(key, ctx)) != total
     sort = query.get("sort", DEFAULT_SORT)
     if sort not in SORT_KEYS:
         sort = DEFAULT_SORT
@@ -1035,6 +1038,7 @@ def listing(
         "shown": len(shown),
         # The Total line under the list: the figure that opened it (rikk's ruling of 26 Dec 2026).
         "net_total": total,
+        "rows_miss_total": rows_miss_total,
         "total": len(behind),
         "groups": groups,
         "clear_href": S.see_all_href(key, **({"sort": sort} if sort else {})),

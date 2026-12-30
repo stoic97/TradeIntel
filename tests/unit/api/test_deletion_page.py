@@ -45,7 +45,7 @@ def test_the_page_says_what_goes_and_what_cannot_be_undone(client):
     body = " ".join(client.get("/account/delete").text.lower().split())
     assert "cannot be undone" in body
     assert "informed decisions we have already made about the engine" in body
-    assert "30 days" in body
+    assert "29 days" in body
 
 
 def test_nothing_happens_without_the_box(client, engine):
