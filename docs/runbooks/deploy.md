@@ -293,6 +293,11 @@ behind).
 Expected: two lines and `DONE production against the log`. A `STOP:` line names what to fix;
 the block ends there and your shell stays open.
 
+**Shipped knowingly, still open.** Then read the "Still open, shipped knowingly" list at the
+top of `docs/runbooks/deploys.md` and copy every item still open, each with its owner and
+fix-by date, to the top of the train page; mark any past its date. The founder reads that list before his go (step c),
+so nothing shipped knowingly is carried from train to train unseen.
+
 ### a. Refresh staging at the sha the train will tag
 
     /srv/scope-staging/deploy/refresh-staging.sh
@@ -576,7 +581,8 @@ use: tag, previous tag, time IST, who ran it, the restore point printed in step 
 alembic revision from step e, the train's ticket ids. Open it as a one-file PR titled
 `deploy: v2026.11.14`. No login ids, passwords or keys in it; the repository is public.
 
-Two lines every entry carries (TICKET-1411):
+Lines every entry carries (**Timers** and **Once blocks**, TICKET-1411; **Shipped
+knowingly** and **First-timer pass**, TICKET-1450):
 
 - **Timers:** each `ANSWER:` line step e printed, word for word, with its answer; or `none`.
 - **Once blocks:** each one-off block of this train, `run` or `not run`, with the reason (for
@@ -610,6 +616,16 @@ Two lines every entry carries (TICKET-1411):
   `DONE once blocks`. Each `once:` line goes in the entry as run or not run, with the reason. A
   once section runs from its heading to the next heading at the same level or above, or from its
   bold lead-in to the next bold lead-in or heading.
+- **Shipped knowingly:** each item as `what was shipped — owner: name, fix by: YYYY-MM-DD`;
+  or `none`. Add each one to "Still open, shipped knowingly" at the top of `deploys.md`, and
+  move an item there to **Closed** once its fix is live. The next train's pre-flight lists the
+  open ones for the founder (see "Before a train" above).
+- **First-timer pass:** who, device, Pass or Fail, time. From the "First-timer pass on
+  production" in `docs/runbooks/uat-smoke.md`: run on production, on a phone, by someone who
+  did not build the train; who is a name, never a login id. A Fail is a new Bug raised the
+  same day, and the entry names it.
+
+The entry is complete only when it has its **First-timer pass** line.
 
 ### g. Sync the loop tracker
 
