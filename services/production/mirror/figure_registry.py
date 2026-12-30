@@ -322,15 +322,11 @@ ENTRIES: tuple[Entry, ...] = (
         source="mirror.metrics.held_past_day (count)",
         definition="1",
         producer=f"{_M}.held_past_day",
-        sites=("f.held.count",),
-        printed_at=(
-            'scope/facts/clock.html: Figure(f.held.count, "positions")|count',
-            'scope/facts/hidden.html: Figure(f.held.count, "positions")|count',
-            f'{_FACT_MONEY}: Figure(f.held.count, "positions")|count',
-            f'{_CARD_MATH}: Figure(f.held.count, "positions")|count',
-            'scope/cards/clock.html: Figure(f.held.count, "positions")|count',
-            f'{_FACT}: Figure(f.held.count, "positions")|count',
-        ),
+        # The money card and page's own figure. The clock, math and hiding pages say it only in
+        # a note when something was held, and their openers would name it with nothing held,
+        # so those places stay unwritten.
+        sites=("scope/facts/money.html::f.held.count", "scope/cards/money.html::f.held.count"),
+        printed_at=(f'{_FACT_MONEY}: Figure(f.held.count, "positions")|count',),
     ),
     Entry(
         "held-past-day-net",
