@@ -93,7 +93,8 @@ def trips_of(engine):
 def test_a_number_he_tries_is_counted_against_his_trades(loaded):
     page = text(loaded.get("/budget?against=400").text)
     assert "1 of your 6 same-day trades lost more than ₹400." in page
-    # 150.49989 past 400 (net naked sale -550.49989, see header), shown cut toward zero
+    # 150.49989 past 400 (net naked sale -550.49989, see header), worked exact and rounded
+    # once: under half, 150
     assert "The part past ₹400 came to ₹150." in page
 
 
@@ -142,7 +143,7 @@ def test_points_per_lot_one_line_per_book(loaded, engine):
 
 def test_his_worst_day_as_a_share_of_his_capital(with_capital):
     page = text(with_capital.get("/budget").text)
-    # 15 Oct net: -550.49989 + 52.244906 = -498.254984 (was -400), cut toward zero
+    # 15 Oct net: -550.49989 + 52.244906 = -498.254984 (was -400): under half, -498
     assert re.search(
         r"Your worst day, 15 Oct \d{4}, ended at −₹498\. That is 1% of your capital\.", page
     )

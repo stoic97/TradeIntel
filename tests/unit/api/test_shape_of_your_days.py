@@ -174,19 +174,22 @@ def test_a_worst_day_and_its_book_cells_open_exactly_their_trades():
 
 
 # ---------- 3. your days by how many trades you took ----------
-# Trades per day: 2 Feb 3, 3 Feb 2, 4 Feb 2, 5 Feb 1, 6 Feb 1, 9 Feb 4. Sorted 1 1 2 2 3 4.
-# Cut points his own: the third and two-thirds days, 1 and 2.
-#   1 trade:          5, 6 Feb   2 days, 2 trades, -40+10  = -30
-#   2 trades:         3, 4 Feb   2 days, 4 trades, -300+440 = +140
-#   3 or more trades: 2, 9 Feb   2 days, 7 trades, -120+50 = -70
+# Same-day trades only, as every figure on the page: g1 (closed 4 Feb) and e1 (closed 9 Feb)
+# were held past the day, so neither is in any group.
+# Same-day trades per day closed: 2 Feb 3, 3 Feb 2, 4 Feb 1, 5 Feb 1, 6 Feb 1, 9 Feb 3.
+# Sorted 1 1 1 2 3 3, n = 6: the cut points are counts[ceil(6/3) - 1] = counts[1] = 1 and
+# counts[ceil(12/3) - 1] = counts[3] = 2.
+#   1 trade:          4, 5, 6 Feb  3 days, 3 trades, +500 - 40 + 10    = +470
+#   2 trades:         3 Feb        1 day,  2 trades, -200 - 100        = -300
+#   3 or more trades: 2, 9 Feb     2 days, 6 trades, -120 + (-30)      = -150
 
 
 def test_days_in_thirds_by_his_own_cut_points():
     thirds = fn("day_trades")(RECORD)["thirds"]
     assert [(t["label"], t["days"], t["trades"], t["net"]) for t in thirds] == [
-        ("1 trade", 2, 2, D(-30)),
-        ("2 trades", 2, 4, D(140)),
-        ("3 or more trades", 2, 7, D(-70)),
+        ("1 trade", 3, 3, D(470)),
+        ("2 trades", 1, 2, D(-300)),
+        ("3 or more trades", 2, 6, D(-150)),
     ]
     assert all(t["rate"] is None for t in thirds)  # under 30 days: too few
 
@@ -216,7 +219,7 @@ def test_made_money_days_from_thirty_days():
 def test_a_third_opens_exactly_its_trades():
     thirds = fn("day_trades")(RECORD)["thirds"]
     assert _query(thirds[2]["href"]) == {"day_trades": "3-plus"}
-    assert [_listed(t["href"]) for t in thirds] == [2, 4, 7]
+    assert [_listed(t["href"]) for t in thirds] == [3, 2, 6]  # the same-day trades above
 
 
 # ---------- 4. your first 30 minutes ----------

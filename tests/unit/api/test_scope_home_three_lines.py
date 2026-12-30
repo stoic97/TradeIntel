@@ -1,12 +1,12 @@
 """Scope's first page: three more lines, each read from a figure another page already prints.
 
-Gate lines 1-4 are pinned here; line 5 is a person's read on staging. A rupee figure is cut
-toward zero. Every figure below was worked by hand on a made-up record before the run.
+Gate lines 1-4 are pinned here; line 5 is a person's read on staging. A rupee figure is rounded
+once, half away from zero. Every figure below was worked by hand on a made-up record before the run.
 
 [K] The clock line ("Three more to look at"). Made-up Crude options trades, each on its own
     day, all closed the same day:
 
-    The clock page sums each trade's own printed figure (cut once), so:
+    The clock page sums each trade's own printed figure (rounded once), so:
       10:00  12 trades x -50.40, each -50:  -600, per trade -₹50   the most trades
       11:00   8 trades x +30.25, each +30:  +240, per trade +₹30
       13:00   2 trades x +500:            +1,000, per trade +₹500, but 2 is under the clock's
@@ -25,10 +25,10 @@ toward zero. Every figure below was worked by hand on a made-up record before th
 [M] The money line. Thirty made-up STOCK trades, each on its own day, each +10.40 before
     charges, charged STT 4.10 and brokerage 2.55 (6.65 a trade), so each is +3.75 after:
 
-      before charges  30 x 10.40 = 312.00;  per trade 10.40, cut +₹10
-      charges         30 x  6.65 = 199.50;  per trade  6.65, cut  ₹6
+      before charges  30 x 10.40 = 312.00;  per trade 10.40, rounded +₹10
+      charges         30 x  6.65 = 199.50;  per trade  6.65, rounded ₹7 (.65 is over half, up)
       STT 123.00 is larger than brokerage 76.50: the largest part is STT.
-    The line: "₹6 a trade in charges, against +₹10 a trade before them. The largest part was
+    The line: "₹7 a trade in charges, against +₹10 a trade before them. The largest part was
     STT." With 29 trades, under the charges page's own minimum of 30 for "a trade pays", the
     line is not said.
 
@@ -210,7 +210,7 @@ def money_line(n: int = 30) -> str:
 
 def test_the_money_line_puts_charges_a_trade_beside_before_charges_a_trade():
     assert words(money_line()) == (
-        "₹6 a trade in charges, against +₹10 a trade before them. The largest part was STT."
+        "₹7 a trade in charges, against +₹10 a trade before them. The largest part was STT."
     )
 
 

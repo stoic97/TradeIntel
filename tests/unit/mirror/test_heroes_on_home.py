@@ -24,7 +24,8 @@ same-day WIDGETOIL option trades. Counted by hand from the JSON, before any run:
     trades, past the page's minimum of 30), so the wins-and-losses screen's aha is its first
     block, that book's bar: "16 of 100 · needs 53 of 100", 53 - 16 = 37 more winners in every
     100. Its "more per winner": an average winner of 937.50 x 32 / 6 = 5,000 would break even;
-    5,000 - 833.33 = 4,166.67, written ₹4,166 (test_hero_wins_and_losses.py, the same count).
+    5,000 - 833.33 = 4,166.67, written ₹4,167, half away from zero
+    (test_hero_wins_and_losses.py, the same count).
     By the hour opened: 10:00 is 21 trades, -13,250 (t02 t06 t07 t12 t13 t16 t17 t18 t23 t24
     t25 t26 t28 t29 t30 t32 t33 t34 t38 t39 t40: -14,750 lost, +1,500 made); 09:00 is 14
     trades, -6,850. The clock screen's aha is that pair (test_hero_clock.py's own hand count),
@@ -224,7 +225,7 @@ def test_the_wins_and_losses_figure_is_what_its_page_prints(client):
     wedge = slices(dials(client.get("/mirror").text)[1])["Wins and losses"]
     aha = text(section(client.get(href(wedge)).text, 'data-hero-part="aha"'))
     assert "16 of 100 · needs 53 of 100 · 37 more winners in every 100" in aha
-    assert "₹4,166 more per winner" in aha
+    assert "₹4,167 more per winner" in aha
 
 
 # ---------- the rule, on hand-made screens ----------
@@ -359,7 +360,7 @@ def test_start_here_sits_under_the_dial_and_opens_the_marked_group(client):
     # The wins-and-losses screen's aha, its own two lines (by hand, the module docstring).
     assert text(card) == (
         "Start here WIDGETOIL options: 16 of 100 · needs 53 of 100 · 37 more winners in every"
-        " 100. ₹4,166 more per winner. Scope into your wins and losses"
+        " 100. ₹4,167 more per winner. Scope into your wins and losses"
     )
     assert 'href="/scope/hero/wins-and-losses"' in card
 

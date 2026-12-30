@@ -42,25 +42,27 @@ written, so the golden is checked against arithmetic, not against itself:
     eight trips: both brokers' T1, T2 and T3 stay two trips each, each with its own gross and net;
     Zerodha's T4 is kept, marked held
 
-  As printed, in whole rupees (what the pages show; every rupee figure is cut toward zero). Each
-  broker's own review prints a trade as the step between its day's running result before and
-  after it, both cut (``trade_nets``, the trades in the order they closed), and a day or a book
-  as those trades' figures added (``printed_sum``); its same-day whole is the exact sum cut once.
-  The combined page adds each broker's own printed figure; it never cuts a sum of two brokers':
-    Zerodha  2 Nov: T1 runs 0 -> 960.00, printed 960; T2 runs 960.00 -> 641.50, printed
-                    641 - 960 = -319; the day 960 - 319 = 641
+  As printed, in whole rupees (what the pages show; every rupee figure is rounded once, half away
+  from zero). Each broker's own review prints a trade as the step between its day's running
+  result before and after it, each rounded (``trade_nets``, the trades in the order they closed),
+  and a day or a book as those trades' figures added (``printed_sum``); its same-day whole is the
+  exact sum rounded once. The combined page adds each broker's own printed figure; it never
+  rounds a sum of two brokers':
+    Zerodha  2 Nov: T1 runs 0 -> 960.00, printed 960; T2 runs 960.00 -> 641.50, half way, 642,
+                    printed 642 - 960 = -318; the day 960 - 318 = 642
              3 Nov: T3 -220 (T4, held, runs -220.00 -> 152.40 and is printed 372, in no figure)
-             4 Nov: T5 20.80, printed 20
-             whole 442.30 cut: 442
-             NIFTY options 960 - 220 + 20 = 760;  BANKNIFTY options -319
+             4 Nov: T5 20.80, printed 21
+             whole 442.30 rounded: 442
+             NIFTY options 960 - 220 + 21 = 761;  BANKNIFTY options -318
     Dhan     2 Nov: T1 -525; T2 runs -525.00 -> -237.00, printed 288; the day -237
              4 Nov: T3 133.25, printed 133
-             whole -103.75 cut: -103
+             whole -103.75 rounded: -104
              NIFTY options -525 + 133 = -392;  Crude options 288
-    Combined 2 Nov 641 - 237 = 404;  3 Nov -220;  4 Nov 20 + 133 = 153 (cutting 154.05 once
-             gives 154, a rupee more than the two brokers' own 4 Nov added)
-             whole 442 - 103 = 339 (cutting 338.55 once gives 338)
-             books 760, -319, -392, 288 (cutting -318.50 and -391.75 gives -318 and -391)
+    Combined 2 Nov 642 - 237 = 405;  3 Nov -220;  4 Nov 21 + 133 = 154 (rounding 154.05 once
+             gives 154 too)
+             whole 442 - 104 = 338 (rounding 338.55 once gives 339, a rupee more than the two
+             brokers' own wholes added)
+             books 761, -318, -392, 288 (rounding -391.75 once gives -392 too)
 
 If the rebuild differs from the committed golden, a number changed: read the diff with
 ``uv run python scripts/regenerate_golden.py --across-brokers`` before regenerating.
@@ -155,25 +157,25 @@ HAND_TRIPS = {
 # As printed, in whole rupees, each from the "As printed" arithmetic above.
 HAND_PRINTED_ALONE = {
     "zerodha": {
-        "days": {"2026-11-02": "641", "2026-11-03": "-220", "2026-11-04": "20"},
-        "books": {"NIFTY options": "760", "BANKNIFTY options": "-319"},
+        "days": {"2026-11-02": "642", "2026-11-03": "-220", "2026-11-04": "21"},
+        "books": {"NIFTY options": "761", "BANKNIFTY options": "-318"},
         "whole": "442",
     },
     "dhan": {
         "days": {"2026-11-02": "-237", "2026-11-04": "133"},
         "books": {"NIFTY options": "-392", "Crude options": "288"},
-        "whole": "-103",
+        "whole": "-104",
     },
 }
 HAND_PRINTED_COMBINED = {
-    "days": {"2026-11-02": "404", "2026-11-03": "-220", "2026-11-04": "153"},
+    "days": {"2026-11-02": "405", "2026-11-03": "-220", "2026-11-04": "154"},
     "books": {
-        "Zerodha · NIFTY options": "760",
-        "Zerodha · BANKNIFTY options": "-319",
+        "Zerodha · NIFTY options": "761",
+        "Zerodha · BANKNIFTY options": "-318",
         "Dhan · NIFTY options": "-392",
         "Dhan · Crude options": "288",
     },
-    "whole": "339",
+    "whole": "338",
 }
 
 
@@ -272,9 +274,9 @@ def test_the_combined_printed_figures_are_the_hand_worked_ones():
 
 
 def test_the_page_adds_each_brokers_own_printed_day_never_a_cut_of_their_sum():
-    """4 Nov: Zerodha's own day prints 20 (20.80) and Dhan's 133 (133.25), so the page prints
-    153. Cutting the exact 154.05 once would print 154, a day no broker's own review adds to.
-    The whole and the books are held to the same rule."""
+    """The whole: Zerodha's own prints 442 (442.30) and Dhan's -104 (-103.75, half away from
+    zero), so the page prints 338. Rounding the exact 338.55 once would print 339, a figure no
+    broker's own review adds to. The days and the books are held to the same rule."""
     from decimal import Decimal
 
     from scripts.regenerate_golden import across_records
@@ -282,7 +284,7 @@ def test_the_page_adds_each_brokers_own_printed_day_never_a_cut_of_their_sum():
 
     review = all_brokers.build(across_records())
     days = {d.trading_day: d.net for d in review.days}
-    assert days["2026-11-04"] == Decimal("153")
+    assert review.whole == Decimal("338")
     own: dict[str, Decimal] = {}
     for a in HAND_PRINTED_ALONE.values():
         for day, net in a["days"].items():

@@ -2,11 +2,11 @@
 prints, and each book's figures are The clock page's for that book with that book chosen on the
 report filter, to the rupee.
 
-A trade's figure is the step in a running result, each running result cut toward zero
-(``scope_map.trade_nets``). Along the whole day (every book's trades), a Crude options trade can
-cut a rupee apart from the same trade along Crude options' own day, which is what The clock
+A trade's figure is the step in a running result, each running result rounded once, half away
+from zero (``scope_map.trade_nets``). Along the whole day (every book's trades), a Crude options
+trade can round a rupee apart from the same trade along Crude options' own day, which is what The clock
 prints with Book = Crude options chosen. The clock is one clock per book, so every hour on it,
-and the clock's trades list, is cut along its book's own day: the hero's Crude options block
+and the clock's trades list, is rounded along its book's own day: the hero's Crude options block
 under All books, The clock page under Book = Crude options and the trades page either opens
 print one figure.
 
@@ -14,10 +14,10 @@ The record is made up: 4 weekdays, each with two trades, closed in this order:
     N  NIFTY options     10:05-10:20   +0.60
     C  Crude options     20:10-20:20   -100.30   (MCX evening)
 Worked by hand:
-    the whole day   running +0.60 -> 0, then -99.70 -> -99    C would print -99
+    the whole day   running +0.60 -> 1, then -99.70 -> -100   C would print -100 - 1 = -101
     Crude's day     running -100.30 -> -100                   C prints -100
-So Crude options at 20:00 (4 trades) prints -400 in every view (the whole day's cut would give
--396, the exact sum -401.20 cut once -401).
+So Crude options at 20:00 (4 trades) prints -400 in every view (the whole day's figures would
+give 4 x -101 = -404, the exact sum -401.20 rounded once -401).
 """
 
 from __future__ import annotations
@@ -84,10 +84,10 @@ def hero_sides(r: H.Record):
 
 
 def test_the_fixture_is_where_the_whole_day_and_the_books_day_differ():
-    """The record is worth testing on: along the whole day the Crude hour would print -396."""
+    """The record is worth testing on: along the whole day the Crude hour would print -404."""
     whole_day = SF.S.trade_nets(TRIPS)
     crude = [t for t in TRIPS if t.symbol == "CRUDEOIL"]
-    assert formatting.whole(SF.S.printed_sum(crude, whole_day)) == -396
+    assert formatting.whole(SF.S.printed_sum(crude, whole_day)) == -404
     assert formatting.whole(sum((t.net for t in crude), D(0))) == -401
 
 

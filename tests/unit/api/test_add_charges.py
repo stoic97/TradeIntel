@@ -6,8 +6,8 @@ A synthetic two-day tradebook, hand-worked:
     before charges -300
 
 A synthetic charges file: 50.50 on day one and 60.25 on day two, 110.75 in all, so net
-is -300 - 110.75 = -410.75. Shown through the rupees filter, which cuts to whole rupees:
-charges 110, net -410. Scope works none of those charges out.
+is -300 - 110.75 = -410.75. Shown through the rupees filter, which rounds once to the whole
+rupee, half away from zero: charges 111, net -411 (.75, away from zero). Scope works none of those charges out.
 """
 
 from __future__ import annotations
@@ -156,8 +156,8 @@ def test_net_is_gross_less_the_charges_in_the_file(client, engine):
     assert post_file(client, engine, FULL).status_code == 303
     page = words(client.get("/mirror").text)
     assert "Before charges: −₹300." in page
-    assert "Less charges from your broker's file: ₹110." in page
-    assert "Net: −₹410." in page
+    assert "Less charges from your broker's file: ₹111." in page
+    assert "Net: −₹411." in page
 
 
 def test_the_sum_keeps_its_paise_until_it_is_shown(client, engine):
@@ -182,19 +182,20 @@ def test_the_line_sits_above_the_rest_of_home(client, engine):
 
 
 def test_a_file_for_some_days_says_how_many_it_covers(client, engine):
-    """-300 - 50.50 = -350.50, and it does not read as his whole net."""
+    """-300 - 50.50 = -350.50, and it does not read as his whole net. Half away from zero: 50.50
+    prints ₹51 and -350.50 prints -₹351."""
     post_file(client, engine, PART)
     page = words(client.get("/mirror").text)
     # Not "trading days": home counts days a trade opened, and one screen has one count.
-    assert "Less charges from your broker's file: ₹50, for 1 of the 2 days in your upload." in page
-    assert "Net of those: −₹350." in page
+    assert "Less charges from your broker's file: ₹51, for 1 of the 2 days in your upload." in page
+    assert "Net of those: −₹351." in page
     assert "Net:" not in page
 
 
 def test_a_day_with_no_trade_in_this_upload_is_not_counted(client, engine):
     post_file(client, engine, FULL + b"2019-01-01,70.00\n")
     page = words(client.get("/mirror").text)
-    assert "₹110." in page
+    assert "₹111." in page  # 110.75, above
     assert "1 day in your broker's file has no trade in this upload and is not counted." in page
 
 

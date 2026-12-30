@@ -16,7 +16,7 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 
-from services.production.api import formatting
+from services.production.api import charges_view, formatting
 from services.production.api import scope_facts as SF
 from services.production.api import scope_map as SM
 from services.production.api import trade_list as TL
@@ -61,18 +61,19 @@ def held(tid, day, opened, next_day, closed, net, lots=1):
 
 # ---------- Gate 1: every figure is the page it opens, to the rupee; Gross − Charges = Net ----------
 # Five trades with paise, NIFTY options, one lot each. Each trade's printed figure is the step in
-# its day's running result, each running value cut toward zero (scope_map.trade_nets):
-#   02 Mar  f1 09:20-09:30 +100.60   running +100.60 -> 100   f1 = +100
-#           f2 10:00-10:10  -40.75   running  +59.85 ->  59   f2 =  -41
-#   03 Mar  f3 09:20-09:30  -70.80   running  -70.80 -> -70   f3 =  -70
-#           f4 10:00-10:10  -10.90   running  -81.70 -> -81   f4 =  -11
+# its day's running result, each running value rounded once, half away from zero
+# (scope_map.trade_nets):
+#   02 Mar  f1 09:20-09:30 +100.60   running +100.60 -> 101   f1 = +101
+#           f2 10:00-10:10  -40.75   running  +59.85 ->  60   f2 =  -41
+#   03 Mar  f3 09:20-09:30  -70.80   running  -70.80 -> -71   f3 =  -71
+#           f4 10:00-10:10  -10.90   running  -81.70 -> -82   f4 =  -11
 #   04 Mar  f5 11:00-11:20  +20.45   running  +20.45 ->  20   f5 =  +20
-# Those trade figures add up to 100 - 41 - 70 - 11 + 20 = -2, the list's total. Net P&L is the
-# record's result cut once, the figure Scope's dial and After charges print:
+# Those trade figures add up to 101 - 41 - 71 - 11 + 20 = -2, the list's total. Net P&L is the
+# record's result rounded once, the figure Scope's dial and After charges print:
 #   100.60 - 40.75 - 70.80 - 10.90 + 20.45 = -1.40 -> -1.
 # Charges stored with f1-f4 (his tradebook carried them); f5 has none:
 #   20.30 + 15.40 + 12.65 + 9.99 = 58.34 -> 58.  Gross P&L = -1 + 58 = +57.  57 - 58 = -1.
-# Winners f1, f5: their list totals 100 + 20 = +120. Losers f2, f3, f4: -41 - 70 - 11 = -122.
+# Winners f1, f5: their list totals 101 + 20 = +121. Losers f2, f3, f4: -41 - 71 - 11 = -123.
 
 FIG = [
     trip("f1", "2026-03-02", "09:20", "09:30", "100.60"),
@@ -131,15 +132,19 @@ def test_total_trades_is_the_count_of_the_list_it_opens():
     assert tile["fig"].value == 5 and opened(tile["href"])[0] == 5
 
 
-def test_gross_less_charges_is_net_exactly_and_charges_are_cut_once():
+def test_gross_less_charges_is_net_exactly_and_charges_are_the_charges_pages():
+    # By hand, each rounded once, half away from zero: net -1.40, rounded -1 (.40, toward zero);
+    # charges 20.30 + 15.40 + 12.65 + 9.99 = 58.34; before charges -1.40 + 58.34 = 56.94,
+    # rounded 57 (.94, up). The charges as the charges page prints them: 57 - (-1) = 58, and
+    # Gross is the net plus them, -1 + 58 = 57.
     nums = _nums()
     gross, charges, net = (_tile(nums, k)["fig"].value for k in ("Gross P&L", "Charges", "Net P&L"))
     assert (gross, charges, net) == (57, -58, -1)
     assert gross + charges == net
-    # The charges tile opens Where the money went, whose steps add up to the same charges.
+    # The charges tile opens Where the money went, which prints the same charges in all.
     assert _tile(nums, "Charges")["href"].startswith("/mirror/fact/charges")
     wf = waterfall.build(ENTRIES, FIG)
-    assert formatting.whole(sum((s.amount for s in wf.steps), D(0))) == 58
+    assert charges_view.view(wf, {"trips": FIG})["total"] == 58
 
 
 def test_a_trade_without_charges_is_named_under_the_charges_tile():
@@ -149,14 +154,14 @@ def test_a_trade_without_charges_is_named_under_the_charges_tile():
 def test_best_and_worst_trade_are_their_trades_printed_figures_and_open_their_days():
     nums = _nums()
     best, worst = _tile(nums, "Best trade"), _tile(nums, "Worst trade")
-    assert (best["fig"].value, best["href"]) == (100, "/mirror/day/2026-03-02")
-    assert (worst["fig"].value, worst["href"]) == (-70, "/mirror/day/2026-03-03")
+    assert (best["fig"].value, best["href"]) == (101, "/mirror/day/2026-03-02")
+    assert (worst["fig"].value, worst["href"]) == (-71, "/mirror/day/2026-03-03")
 
 
 def test_the_winners_and_losers_lists_the_averages_open_hold_their_trades():
     nums = _nums()
-    assert opened(_tile(nums, "Average win")["href"]) == (2, 120)
-    assert opened(_tile(nums, "Average loss")["href"]) == (3, -122)
+    assert opened(_tile(nums, "Average win")["href"]) == (2, 121)
+    assert opened(_tile(nums, "Average loss")["href"]) == (3, -123)
 
 
 def test_charges_strip_says_more_than_half_your_gross_when_it_holds():
@@ -700,19 +705,21 @@ def test_each_last_30_cell_opens_the_trades_list_over_its_range_and_heads_with_i
 
 
 # ---------- A position held past the day is in none of the last 30 trading days' figures ----------
-# 33 weekdays from Mon 05 Jan 2026, D[0]..D[32]. One trade a day, so each prints its own net cut
-# toward zero (scope_map.trade_nets):
+# 33 weekdays from Mon 05 Jan 2026, D[0]..D[32]. One trade a day, so each prints its own net
+# rounded once, half away from zero (scope_map.trade_nets):
 #   D[0]           o0 10:00-10:10  -30.40 -> -30   (all time only)
 #   D[1]..D[15],   the 30 days with a same-day trade in the window, W[0]..W[29]:
-#   D[17]..D[31]   W[even] +50.75 -> +50 (15 wins), W[odd] -20.30 -> -20 (15 losses)
-#   D[16]          h1 opened 15:00, closed D[32] 10:00, -632.55 -> -632: held past its day, and
+#   D[17]..D[31]   W[even] +50.75 -> +51 (15 wins), W[odd] -20.30 -> -20 (15 losses)
+#   D[16]          h1 opened 15:00, closed D[32] 10:00, -632.55 -> -633: held past its day, and
 #                  the only trade opened on D[16]
 # Same-day trading days: D[0]..D[15], D[17]..D[31] = 31; the last 30 are D[1]..D[31] without D[16].
 #   batting average: last 30 15 of 30 = 50; all time 15 of 31 = 48.39 -> 48.4
-#   net, last 30: 15 x 50 - 15 x 20 = +450 over 30 trades (exact 456.75; each printed figure adds)
-#   per trade: last 30 450 / 30 = +15; all time (450 - 30) / 31 = 13.55 -> +14
+#   net, last 30: 15 x 51 - 15 x 20 = +465 over 30 trades (exact 456.75; each printed figure adds)
+#   per trade: last 30 465 / 30 = 15.5 -> +16 (half way, away from zero); all time
+#   (465 - 30) / 31 = 14.03 -> +14
 #   trades a day: 1 and 1
-# Counting h1 would make the range D[2]..D[31] (32 days with trades), the net -182 over 30 trades.
+# Counting h1 would make the range D[2]..D[31], W[1]..W[29] and h1: 14 x 51 - 15 x 20 - 633 =
+# -219 over 30 trades.
 
 
 def _held_inside():
@@ -730,9 +737,9 @@ def test_a_held_position_inside_the_window_is_not_in_the_count_rupees_or_rates()
     trips, D_ = _held_inside()
     L = R.lately(trips, SM.trade_nets(trips))
     assert (L["from"], L["to"]) == (D_[1], D_[31])
-    assert (L["net"], L["trades"]) == (450, 30)
+    assert (L["net"], L["trades"]) == (465, 30)
     assert L["rate"] == (50, D("48.4"), "up")
-    assert L["per"] == (15, 14, "up")
+    assert L["per"] == (16, 14, "up")
     assert L["day"] == (1, 1, None)
 
 
@@ -756,7 +763,7 @@ def test_the_held_positions_tile_opens_exactly_the_trades_it_counts():
     listing, shown = _opened(trips, L["href"])
     assert "h1" not in {t.trip_id for t in shown}
     assert len(shown) == L["trades"] == 30
-    assert sum(g["net"] for g in listing["groups"]) == L["net"] == 450
+    assert sum(g["net"] for g in listing["groups"]) == L["net"] == 465
     assert sum(t.is_win for t in shown) == 15
 
 
@@ -766,4 +773,4 @@ def test_with_no_held_position_in_the_range_the_tile_opens_the_range_as_it_is():
     trips = [t for t in trips if t.trip_id != "h1"]
     L = R.lately(trips, SM.trade_nets(trips))
     assert L["href"] == L["rate_href"] == TL.range_href(D_[1], D_[31])
-    assert (L["net"], L["trades"]) == (450, 30)
+    assert (L["net"], L["trades"]) == (465, 30)

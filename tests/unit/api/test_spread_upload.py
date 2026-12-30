@@ -32,7 +32,7 @@ Per trip (gross -> fees -> net):
           5600 CE    +50  -> 47.553489  -> +2.446511     (was +50)
           the day   +100  -> 95.106978  -> +4.893022     (was +100)
 Net total 859.597424 (was 1200) = 1201.11769 + 151.841696 - 550.49989 + 52.244906 + 2.446511
-+ 2.446511. Pages cut whole rupees toward zero.
++ 2.446511. Pages round each rupee figure once, half away from zero.
 """
 
 from __future__ import annotations
@@ -106,8 +106,8 @@ def test_the_spread_is_its_legs_added_up(uploaded, engine):
 
 def test_the_spreads_day_reads_as_the_trader_reads_it(uploaded):
     page = text(uploaded.get("/mirror/fact/worst-days").text)
-    # 1201.11769 + 151.841696 = 1352.959386, cut toward zero (was +1,500)
-    assert "+₹1,352" in page
+    # 1201.11769 + 151.841696 = 1352.959386, past half: the nearer rupee, 1,353 (was +1,500)
+    assert "+₹1,353" in page
 
 
 def test_a_spread_is_one_trade_with_its_legs_shown(uploaded):
@@ -226,9 +226,10 @@ def test_a_journal_lists_the_spread_as_one_trade(uploaded, engine):
     html = uploaded.get(f"/journals/{jid}?then=day").text  # the day's timeline (1390)
     page = text(html)
     # 09:30:00 to 15:00:05 is 19,805 seconds, which the lists cut to 330 minutes
-    # net 1201.11769 -> 1,201 (was 1,300); 5300 CE 151.841696 -> 151 (was 200)
+    # net 1201.11769 -> 1,201 (was 1,300). The day runs to 1352.959386 -> 1,353, so 5300 CE is
+    # printed as the step 1,353 - 1,201 = +152 (its own 151.841696 also rounds to 152; was 200)
     assert "09:30 WIDGETOIL · 2 legs +₹1,201 held 330 min" in page
-    assert "+₹151" in page
+    assert "+₹152" in page
     assert not re.search(r"Trade \d", page)
     assert html.count('<li class="jx-tl__trade"') == 2
 
@@ -248,12 +249,12 @@ def test_a_journal_answer_on_a_spread_is_saved(uploaded, engine):
 
 
 def test_home_counts_the_spread_in_the_verdict_and_its_day_as_two_trades(uploaded, engine):
-    """14 Oct made +1,352 net from the spread and one trade (was +1,500 gross); 15 Oct -498 (was
+    """14 Oct made +1,353 net from the spread and one trade (was +1,500 gross); 15 Oct -498 (was
     -400); 16 Oct +4 (was +100). Home lists only days the report names, and a winning day isn't
     one, so the day's count is on its own Journal."""
-    # 859.597424 net, cut toward zero (was 1,200): the header's per-trip table. Changed by hand
+    # 859.597424 net, past half: the nearer rupee, 860 (was 1,200): the header's per-trip table. Changed by hand
     # (one story, 26 Dec 2026): Scope home says the result in one line.
-    assert "Your trades made ₹859" in text(uploaded.get("/mirror").text)
+    assert "Your trades made ₹860" in text(uploaded.get("/mirror").text)
     day = journal_for(engine, "2026-10-14")
     _say_yes(uploaded, day)
     assert uploaded.get(f"/journals/{day}?then=day").text.count('<li class="jx-tl__trade"') == 2
