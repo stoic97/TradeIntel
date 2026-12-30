@@ -536,7 +536,8 @@ def test_the_morning_check_is_in_the_staging_section_and_step_b_the_same_block(t
     assert len(staging) == 1 and len(step_b) == 1, (staging, step_b)
     assert staging[0] == step_b[0]  # one block, two places: they cannot drift apart
     block = staging[0]
-    assert block.lstrip().startswith("( hostname")
+    # the train's guard (1093): step b's copy sits in the release train, and it runs systemctl
+    assert block.startswith('( cd /srv/scope || { echo "STOP: not on the server"; exit 1; }')
     assert 'stop() { echo "STOP: $1"; exit 1; }' in block
     # the two commands the review names, as it names them
     assert "systemctl status scope-staging-refresh --no-pager" in block
@@ -568,7 +569,10 @@ def _run_morning_check(tmp_path, *, failed):
     env = dict(os.environ)
     env["PATH"] = str(stubs) + os.pathsep + env["PATH"]
     f = tmp_path / "morning.sh"
-    f.write_text(_morning_checks()[0][0] + "\n", encoding="utf-8")
+    block = _morning_checks()[0][0]
+    assert block.count("cd /srv/scope ||") == 1
+    block = block.replace("cd /srv/scope ||", f'cd "{tmp_path.as_posix()}" ||')  # the droplet
+    f.write_text(block + "\n", encoding="utf-8")
     return subprocess.run([bash, f.as_posix()], env=env, capture_output=True, text=True, timeout=60)
 
 

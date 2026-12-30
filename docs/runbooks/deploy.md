@@ -224,7 +224,7 @@ which skips the script's own error line) leaves `scope-staging` stopped, and not
 of it off the box. So each morning, before anyone tests, the first person on staging pastes
 this as root on the droplet (it is also the first thing in the release train's step b):
 
-    ( hostname
+    ( cd /srv/scope || { echo "STOP: not on the server"; exit 1; }
       stop() { echo "STOP: $1"; exit 1; }
       systemctl status scope-staging-refresh --no-pager
       journalctl -u scope-staging-refresh -n 20 --no-pager || stop "cannot read the nightly refresh's journal; run this as root on the droplet"
@@ -413,7 +413,7 @@ Each morning of UAT, before testing, the tester pastes the morning check (Stagin
 root on the droplet. While the train is pinned the journal's last line says staging is pinned;
 on `STOP: last night's refresh failed`, follow the Staging section before anyone tests.
 
-    ( hostname
+    ( cd /srv/scope || { echo "STOP: not on the server"; exit 1; }
       stop() { echo "STOP: $1"; exit 1; }
       systemctl status scope-staging-refresh --no-pager
       journalctl -u scope-staging-refresh -n 20 --no-pager || stop "cannot read the nightly refresh's journal; run this as root on the droplet"
