@@ -5,21 +5,23 @@ Each trade row keeps its own rounding, so a trade prints the same figure on ever
 stays exact, cut once, and equals the figure that opened the list. Only on a list where the rows as
 printed don't add up to the Total, one line under the rows reads NOTE below.
 
-Every figure here was worked by hand before the run. A rupee figure is cut toward zero, and a
-trade is the step of its day's running result, both as printed.
+Every figure here was worked by hand before the run. A rupee figure is rounded once, half away
+from zero (1497), and a trade is the step of its day's running result, both as printed.
 
 [P] Paise, each trade on its own day (no charges):
 
       held past the day   4 x +0.50 INFY shares, 1-4 Jun 2026, each held two days
-                          each row +0.50 cut: 0; rows 0; exact +2.00, cut +2
+                          each row +0.50, half way, away from zero: +1; rows +4;
+                          exact +2.00, printed +2
       closed the same day 2 x +1.00 Crude options, 1-2 Jul 2026
-                          each row +1; rows +2; exact +2.00, cut +2
-      the result          exact +4.00, printed +4; the rows add up to 0 + 2 = +2, two rupees short
+                          each row +1; rows +2; exact +2.00, printed +2
+      the result          exact +4.00, printed +4; the rows add up to 4 + 2 = +6, two rupees over
 
     The lists that print a Total the rows miss, each by two rupees:
-      every trade                 rows +2, Total +4 (the result)
-      Stocks and ETFs, alone      rows  0, Total +2 (its row on Scope home)
-      held past the day, alone    rows  0, Total +2 (its part of the result)
+      every trade                 rows +6, Total +4 (the result)
+      Stocks and ETFs, alone      rows +4, Total +2 (its row on Scope home)
+      held past the day, alone    rows +4, Total +2 (its part of the result)
+    (Under main's cut toward zero each held row was 0, so the rows fell two short: 2 / 0 / 0.)
     The lists whose rows do add up, so no line:
       Crude options, alone        rows +2, Total +2
       closed the same day, alone  rows +2, Total +2
@@ -95,9 +97,9 @@ def printed(html: str) -> tuple[list[Decimal], Decimal]:
 
 
 PAISE_MISSED = [
-    pytest.param({}, Decimal(2), Decimal(4), id="every trade"),
-    pytest.param({"book": "Stocks and ETFs"}, Decimal(0), Decimal(2), id="a book"),
-    pytest.param({"overnight": "overnight"}, Decimal(0), Decimal(2), id="held past the day"),
+    pytest.param({}, Decimal(6), Decimal(4), id="every trade"),
+    pytest.param({"book": "Stocks and ETFs"}, Decimal(4), Decimal(2), id="a book"),
+    pytest.param({"overnight": "overnight"}, Decimal(4), Decimal(2), id="held past the day"),
 ]
 
 
@@ -116,7 +118,9 @@ def test_each_row_keeps_its_own_figure_and_the_total_stays_the_figure_that_opene
 ):
     got_rows, got_total = printed(list_page(record("0.50", "1.00"), query))  # [P]
     assert got_total == total
-    assert got_rows.count(Decimal(0)) == 4, "each held trade prints its own cut, +0.50 to 0"
+    # Every row here prints +1: the four held +0.50 trades each round on their own, and the
+    # same-day +1.00 trades are whole. Each list prints only its own rows.
+    assert got_rows and set(got_rows) == {Decimal(1)}, "each held trade prints its own +0.50 as +1"
 
 
 @pytest.mark.parametrize(

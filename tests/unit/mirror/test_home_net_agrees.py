@@ -7,7 +7,8 @@ Gate:
 2. All three read that figure from one place.
 
 Every record here is made up. Every figure below was worked by hand before the run, never taken
-from the program's output. A rupee figure is cut toward zero once, as every rupee figure is.
+from the program's output. A rupee figure is rounded once, half away from zero, as every rupee
+figure is.
 """
 
 from __future__ import annotations
@@ -71,7 +72,8 @@ ENTRIES_A = [
 #   05 Mar  b4  gross    +75.00  charges 12.20  net  +62.80
 # Before charges 1,000 - 300 + 410 + 75 = 1,185.00; charges 47.35 + 21.10 + 19.55 + 12.20 = 100.20;
 # after charges 1,185.00 - 100.20 = 1,084.80, the nets added up:
-#   952.65 - 321.10 = 631.55; + 390.45 = 1,022.00; + 62.80 = 1,084.80  -> printed +₹1,084.
+#   952.65 - 321.10 = 631.55; + 390.45 = 1,022.00; + 62.80 = 1,084.80  -> printed +₹1,085
+#   (.80 is over half, so the nearer rupee, up).
 # Each day cut on its own (the old Home): 952 - 321 + 390 + 62 = 1,083, ₹1 short.
 FILE = {
     "b1": ("2026-03-02", "1000.00", "47.35", "952.65"),
@@ -87,7 +89,7 @@ ENTRIES_B = [
 
 RECORDS = [
     pytest.param(TRIPS_A, ENTRIES_A, "+₹503", id="calculated-charges"),
-    pytest.param(TRIPS_B, ENTRIES_B, "+₹1,084", id="charges-from-the-file"),
+    pytest.param(TRIPS_B, ENTRIES_B, "+₹1,085", id="charges-from-the-file"),
 ]
 
 

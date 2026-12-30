@@ -108,7 +108,7 @@ def _drop(trips, nets) -> dict | None:
 
 def charges_of(wf) -> Decimal:
     """The charges stored with his trades as the charges page prints them (``charges_view.ends``:
-    Before and After charges each cut once, the charges their difference), so every page that
+    Before and After charges each rounded once, the charges their difference), so every page that
     prints Before charges and the charges prints the same two."""
     return charges_view.ends(wf)[1] if wf.included else Decimal(0)
 
@@ -261,10 +261,10 @@ def numbers(trips, nets, wf, gross_only: bool, timed=None) -> dict:
             sub="entry to exit, median",
         ),
         _tile(
+            # Worked from the exact result of the trades it reads (the timed ones, on a mixed
+            # record), so the filter rounds it once.
             "Per trade",
-            Fig(formatting.nearest_rupee(SM.printed_sum(trips, nets) / len(trips)), "rupees")
-            if timed is not None and len(timed) < len(everything)
-            else Fig(formatting.nearest_rupee(net / len(trips)), "rupees"),
+            Fig(mx.period_result(t.net for t in trips) / len(trips), "rupees"),
             trades_href(),
         ),
         _tile(

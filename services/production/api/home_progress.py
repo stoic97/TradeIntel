@@ -220,7 +220,7 @@ def finding(card: dict | None) -> dict | None:
     if not card or not card.get("sides"):
         return None
     sides = sorted(card["sides"], key=lambda s: s.net, reverse=True)
-    if int(sides[0].net) <= 0:  # whole rupees cut toward zero, as the chip prints them
+    if formatting.to_the_rupee(sides[0].net) <= 0:  # whole rupees, as the chip prints them
         return None
     return {
         "sides": [

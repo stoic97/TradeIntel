@@ -1,21 +1,21 @@
 """TICKET-1458: the drawdown's trades add up, to the rupee, to the fall the money page prints.
 
-"Where the money came from" cut the exact peak and the exact bottom once and printed the
+"Where the money came from" rounded the exact peak and the exact bottom once and printed the
 difference; the list it opens prints each trade's one figure (``scope_map.trade_nets``). Over
 trades with paise the two landed a few rupees apart. The printed-sum rule: a figure that opens a
 list of trades is that list's total.
 
 Every trade is made up and worked by hand. A trade prints as the step between its day's running
-result before and after it, each cut toward zero:
+result before and after it, each rounded once, half away from zero:
 
     a 02 Mar +1,000.40   the day runs 1,000.40, prints 1,000    prints +1,000   (the peak)
-    b 02 Mar   -100.60   the day runs   899.80, prints   899    prints   -101
-    c 03 Mar   -200.60                                          prints   -200
-    d 04 Mar   -300.60                                          prints   -300   (the bottom)
+    b 02 Mar   -100.60   the day runs   899.80, prints   900    prints   -100
+    c 03 Mar   -200.60                                          prints   -201
+    d 04 Mar   -300.60                                          prints   -301   (the bottom)
     e 05 Mar    +50.00                                          prints    +50
 
-    The fall is b, c and d: 101 + 200 + 300 = 601, from 02 Mar to 04 Mar.
-    Cut once, as the page did: peak 1,000.40 less bottom 398.60 printed 1,000 - 398 = 602.
+    The fall is b, c and d: 100 + 201 + 301 = 602, from 02 Mar to 04 Mar.
+    Rounded once, as the page did: peak 1,000.40 less bottom 398.60 printed 1,000 - 399 = 601.
 """
 
 from __future__ import annotations
@@ -36,8 +36,9 @@ RECORD = [
     trip("d", "2026-03-04T10:00", "2026-03-04T10:30", "-300.60"),
     trip("e", "2026-03-05T10:00", "2026-03-05T10:30", "50"),
 ]
-# The first trade loses, so the fall starts at the start of his file: 100 + 200 = 300 as printed.
-# Cut once: 301.20 printed 301.
+# The first trade loses, so the fall starts at the start of his file: -100.60 prints -101 and
+# -200.60 prints -201, half away from zero: 101 + 201 = 302 as printed. Rounded once: 301.20
+# printed 301.
 FROM_START = [
     trip("f", "2026-03-02T10:00", "2026-03-02T10:30", "-100.60"),
     trip("g", "2026-03-03T10:00", "2026-03-03T10:30", "-200.60"),
@@ -87,7 +88,7 @@ def pages(client, monkeypatch, record) -> tuple[str, str]:
 
 @pytest.mark.parametrize(
     ("record", "results", "fall"),
-    [(RECORD, [-300, -200, -101], 601), (FROM_START, [-200, -100], 300)],
+    [(RECORD, [-301, -201, -100], 602), (FROM_START, [-201, -101], 302)],
     ids=["from-a-peak", "from-the-start"],
 )
 def test_the_result_column_adds_up_to_the_fall(client, monkeypatch, record, results, fall):
@@ -120,8 +121,8 @@ def test_a_change_in_a_trades_printed_figure_moves_the_fall_and_the_list_togethe
 
     monkeypatch.setattr(SM, "trade_nets", lower)
     money, listed = pages(client, monkeypatch, RECORD)
-    assert -sum(result_column(listed)) == 608
-    assert fall_line(money) == fall_line(listed) == 608
+    assert -sum(result_column(listed)) == 609  # 602 + 7
+    assert fall_line(money) == fall_line(listed) == 609
 
 
 # ---------- the same fall on the other pages that print it ----------
@@ -130,10 +131,10 @@ def test_a_change_in_a_trades_printed_figure_moves_the_fall_and_the_list_togethe
 def test_home_prints_the_same_fall(client, monkeypatch):
     home = plain(drawn_from(client, monkeypatch, RECORD).get("/").text)
     tile = re.search(r"Biggest drop\D*?([−-]₹[\d,]+)", home)
-    assert tile and rupees(tile.group(1)) == -601
+    assert tile and rupees(tile.group(1)) == -602
 
 
 def test_his_year_prints_the_same_fall(client, monkeypatch):
     year = plain(drawn_from(client, monkeypatch, RECORD).get("/year/2026").text)
     line = re.search(r"Max drawdown \(peak to trough\)\s*([−-]₹[\d,]+)", year)
-    assert line and rupees(line.group(1)) == -601
+    assert line and rupees(line.group(1)) == -602

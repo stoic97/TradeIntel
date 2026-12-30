@@ -6,7 +6,7 @@ The record is the synthetic spread tradebook (tests/helpers/spread_upload), work
 test_ticket_907_budget_page's header. Its six positions, net of charges:
 
     +1201.11769 (spread) +151.841696 -550.49989 +52.244906 +2.446511 +2.446511 = +859.597424
-    printed as every rupee figure is, cut toward zero: ₹859
+    printed as every rupee figure is, rounded once, half away from zero: ₹860 (.60, up)
 
 First trade day 14 Oct 2026, last 16 Oct 2026: 2 calendar days. Capital ₹1,00,000 at 6.25%:
     exponent 4 x 2/365 = 0.0219178082...
@@ -17,7 +17,8 @@ Pawan's ruling on the ticket (4 Dec 2026): the interest is a benchmark worked fr
 rate, not money anyone held, so it reads "about ₹34" (the page's own word for an approximate
 figure, as on the worst-days share). His net is his own and exact: no "about" on it. The rate,
 its source and the day it was read are on the page, in the same line. Pawan's review: "about"
-means the nearest rupee, half up, not the cut every exact rupee figure takes; his net keeps the cut.
+means the nearest rupee, half up; every exact rupee figure is now rounded the same way, so his
+net and the interest are rounded by one rule. Only the word "about" sets the interest apart.
 """
 
 from __future__ import annotations
@@ -34,7 +35,7 @@ from tests.helpers.spread_upload import tradebook
 from tests.helpers.upload import upload
 
 SENTENCE = (
-    "From 14 Oct 2026 to 16 Oct 2026 your trades made ₹859. The same ₹1,00,000 in a "
+    "From 14 Oct 2026 to 16 Oct 2026 your trades made ₹860. The same ₹1,00,000 in a "
     "fixed deposit at 6.25% would have earned about ₹34."
 )
 SOURCE = "That rate is SBI's one-year fixed deposit rate for the general public, read 03 Dec 2026."
@@ -132,7 +133,7 @@ def test_the_interest_reads_as_about_and_his_net_does_not(loaded):
     #   exponent 4 x 2/365 = 0.0219178...
     #   1.015625 ** 0.0219178... = 1.00033988...
     #   x 1,00,000 = 33.9876
-    #   nearest rupee, half up = 34 (the cut every exact figure takes would print 33)
+    #   nearest rupee, half up = 34 (a cut toward zero would print 33)
     assert "would have earned about ₹34." in page
     assert "made about" not in page and "lost about" not in page
 
@@ -168,8 +169,8 @@ def test_about_rounds_just_under_a_half_down():
     assert _nearest(interest) == D(2)
 
 
-def test_his_net_keeps_the_cut_every_rupee_figure_takes(loaded):
-    # The net 859.597424 is printed ₹859, cut toward zero as Your numbers prints it; only the
-    # approximate interest is rounded to the nearest rupee.
+def test_his_net_is_rounded_as_every_rupee_figure_is(loaded):
+    # The net 859.597424 is printed ₹860, rounded once, half away from zero, as every rupee
+    # figure on Your numbers is (.60 is over half, so up); no "about" on it.
     _declare(loaded, capital_amount="100000")
-    assert "your trades made ₹859." in text(loaded.get("/numbers").text)
+    assert "your trades made ₹860." in text(loaded.get("/numbers").text)

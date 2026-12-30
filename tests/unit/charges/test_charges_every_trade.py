@@ -7,7 +7,8 @@ dated before the table starts) has no calculated charge, so its result after cha
 result before them.
 
 Every record here is made up. Every figure was worked by hand before the run, never taken from
-the program's output. A rupee figure is cut toward zero once, as every rupee figure is.
+the program's output. A rupee figure is rounded once, half away from zero, as every rupee figure
+is.
 
 Record A, three priced trades and one the table can't price:
 
@@ -16,18 +17,17 @@ Record A, three priced trades and one the table can't price:
     c3  04 Mar  gross  +150.00  Brokerage 20.00  STT  3.73  GST 3.60  = 27.33  net +122.67
     u1  05 Mar  gross   +90.50  no calculated charge                           net  +90.50
 
-    Before charges  500 - 200 + 150 + 90.50 = 540.50            printed +₹540
+    Before charges  500 - 200 + 150 + 90.50 = 540.50            printed +₹541 (half away from zero)
     Charges         36.05 + 28.58 + 27.33   =  91.96
-    After charges   540.50 - 91.96          = 448.54            printed +₹448
+    After charges   540.50 - 91.96          = 448.54            printed +₹449 (.54, the nearer rupee)
     The nets added up: 463.95 - 228.58 + 122.67 + 90.50 = 448.54, the same figure.
 
     Leaving u1 out (the bug): Before 450.00, After 450.00 - 91.96 = 358.04, printed +₹358,
-    ₹90 away from Home's Net P&L.
+    ₹91 away from Home's Net P&L (449 - 358).
 
-    Printed lines: the charges in all as printed are 540 - 448 = 92. The lines, largest first:
-    Brokerage 60.00 (cut 60), STT 21.16 (cut 21, remainder .16), GST 10.80 (cut 10, remainder
-    .80). The cuts come to 91, one short, so GST (.80) takes the rupee: 60, 21, 11 = 92, and
-    540 - 92 = 448.
+    Printed lines: the charges in all as printed are 541 - 449 = 92. The lines, largest first,
+    each rounded half away from zero: Brokerage 60.00 (60), STT 21.16 (21), GST 10.80 (11).
+    They come to 92, the charges in all, so none moves: 60, 21, 11 = 92, and 541 - 92 = 449.
 
 Record B, stored through the import: the same WIDGETOIL option trade on 30 Sep 2024 (before the
 rate table starts, so not priced), 1 Oct and 2 Oct 2024 (priced, 55.595178 each; worked in
@@ -35,7 +35,7 @@ test_charges_waterfall.py). Gross 500 a trade:
 
     Before charges  3 x 500                     = 1,500.00      printed +₹1,500
     Charges         2 x 55.595178               =   111.190356
-    After charges   1,500 - 111.190356          = 1,388.809644  printed +₹1,388
+    After charges   1,500 - 111.190356          = 1,388.809644  printed +₹1,389 (.81, up)
     The nets: 2 x 444.404822 + 500 = 1,388.809644, the same figure.
 """
 
@@ -81,13 +81,13 @@ def _page():
 def test_before_charges_counts_every_closed_trade():
     wf, got = _page()
     assert wf.before == D("540.50")
-    assert formatting.rupees(got["before"]) == "+₹540"
+    assert formatting.rupees(got["before"]) == "+₹541"
 
 
 def test_after_charges_counts_the_trade_with_no_charge_as_it_is():
     wf, got = _page()
     assert wf.after == D("448.54")
-    assert formatting.rupees(got["after"]) == "+₹448"
+    assert formatting.rupees(got["after"]) == "+₹449"
 
 
 def test_after_charges_is_scope_s_result_and_home_s_net():
@@ -95,7 +95,7 @@ def test_after_charges_is_scope_s_result_and_home_s_net():
     home = formatting.rupees(HP.kpis(TRIPS)["net"])
     ctx = SF.record_context(TRIPS, W.build(ENTRIES, TRIPS))
     dial = HG.view([], ctx["share"].total, gross=False)["centre"]["figure"]
-    assert formatting.rupees(got["after"]) == home == dial == "+₹448"
+    assert formatting.rupees(got["after"]) == home == dial == "+₹449"
 
 
 def test_the_page_counts_the_trade_with_no_calculated_charge():
@@ -109,7 +109,7 @@ def test_the_printed_lines_add_up_with_the_uncharged_trade_in():
     lines = [int(r["stepped"]) for r in got["rows"]]
     assert lines == [-60, -21, -11]  # worked by hand above
     before, after = (int(formatting.whole(got[k])) for k in ("before", "after"))
-    assert (before, after) == (540, 448)
+    assert (before, after) == (541, 449)
     assert before + sum(lines) == after
     assert got["total"] == 92
 
@@ -132,7 +132,7 @@ def test_the_page_prints_every_trade_and_says_how_many_have_no_charge(client, en
     imp_id = store(engine, dhan("2024-09-30", "2024-10-01", "2024-10-02"), pl.ChargesInput())
     text = _text(client)
     assert "Before charges +₹1,500" in text
-    assert "After charges +₹1,388" in text
+    assert "After charges +₹1,389" in text
     assert (
         "1 trade has no calculated charge: Before and After charges count it with no charge "
         "taken off."
@@ -142,7 +142,7 @@ def test_the_page_prints_every_trade_and_says_how_many_have_no_charge(client, en
     with make_session(engine) as sess:
         trader = sess.scalars(select(m.Trader)).first()
         trips, _ = loader.load_for(sess, trader, sess.get(m.Import, imp_id))
-    assert formatting.rupees(HP.kpis(trips)["net"]) == "+₹1,388"
+    assert formatting.rupees(HP.kpis(trips)["net"]) == "+₹1,389"  # 1,388.809644, above
 
 
 def test_the_words_for_more_than_one_trade(client, engine):

@@ -3,8 +3,8 @@
 On The clock an hour row read a few rupees off the header of the trades page it opens, and Held
 overnight (now Held past the day) on the clock hero read off its trades list, with the same count of trades. The trades
 list prints each trade's one figure (``scope_map.trade_nets``: the step between the day's running
-result before and after it, each cut toward zero) and totals those; the figures that opened it
-cut the exact sum of the same trades once. Over many trades with paise the two differ.
+result before and after it, each rounded once, half away from zero) and totals those; the figures
+that opened it rounded the exact sum of the same trades once. Over many trades with paise the two differ.
 
 The record is made up, shaped like a broker export: NIFTY options, 20 weekdays, each with
     D  09:20-09:30  one leg               +20.15
@@ -12,22 +12,23 @@ The record is made up, shaped like a broker export: NIFTY options, 20 weekdays, 
     B  14:10-14:40  two legs, -60.35 and -40.25     -100.60
 and on 10 of those days (the even ones) a fourth trade held to the next morning:
     C  15:00 -> next day 10:00, one leg   -30.45
-Worked by hand, a day's trades in the order they closed (D, A, B, then C), cut toward zero:
+Worked by hand, a day's trades in the order they closed (D, A, B, then C), each running result
+rounded once, half away from zero:
     running   +20.15 -> 20      D = 20
-              +70.85 -> 70      A = 70 - 20 = 50
-              -29.75 -> -29     B = -29 - 70 = -99
-              -60.20 -> -60     C = -60 - (-29) = -31
+              +70.85 -> 71      A = 71 - 20 = 51
+              -29.75 -> -30     B = -30 - 71 = -101
+              -60.20 -> -60     C = -60 - (-30) = -30
 So the trades lists total, and every figure that opens them must print:
-    09:00 (D, 20 trades)          20 x 20  = +400     (exact sum +403.00 cut: +403)
-    10:00 (A, 20 trades)          50 x 20  = +1,000   (exact +1,014.00: +1,014)
-    14:00 (B, 20 two-leg trades) -99 x 20  = -1,980   (exact -2,012.00: -2,012)
-    Monday 14:00 (B on 4 Mondays) -99 x 4  = -396     (exact -402.40: -402)
+    09:00 (D, 20 trades)           20 x 20  = +400     (exact sum +403.00 rounded: +403)
+    10:00 (A, 20 trades)           51 x 20  = +1,020   (exact +1,014.00: +1,014)
+    14:00 (B, 20 two-leg trades) -101 x 20  = -2,020   (exact -2,012.00: -2,012)
+    Monday 14:00 (B on 4 Mondays) -101 x 4  = -404     (exact -402.40: -402)
 
 Held past the day and closed the same day are parts of the result (ruling of 26 Dec 2026, Scope's
-first page): each its exact sum, moved to the result cut once, and their lists total that part.
-    the result                   exact -899.50: -899
-    Held past the day (C, 10)    exact -304.50: -304
-    Closed the same day (60)     exact -595.00: -595     -304 - 595 = -899, so nothing moves
+first page): each its exact sum, moved to the result rounded once, and their lists total that part.
+    the result                   exact -899.50: half away from zero, -900
+    Held past the day (C, 10)    exact -304.50: half away from zero, -305
+    Closed the same day (60)     exact -595.00: -595     -305 - 595 = -900, so nothing moves
 """
 
 from __future__ import annotations
@@ -122,16 +123,16 @@ def printed(value) -> int:
 
 
 def test_the_fixture_is_where_the_two_ways_of_rounding_differ():
-    """The record is worth testing on: cutting the sum and summing the cuts give other rupees."""
+    """The record is worth testing on: rounding the sum and summing the roundings give other rupees."""
     hour_14 = [t for t in TRIPS if t.entry_ts.hour == 14]
     assert len(hour_14) == 20 and all(len(t.legs) == 2 for t in hour_14)
-    assert printed(sum((t.net for t in hour_14), D(0))) == -2012  # the sum, cut once
-    assert opened_total("/mirror/fact/clock/trades?book=NIFTY+options&hour=14") == -1980
+    assert printed(sum((t.net for t in hour_14), D(0))) == -2012  # the sum, rounded once
+    assert opened_total("/mirror/fact/clock/trades?book=NIFTY+options&hour=14") == -2020
 
 
 # ---------- Gate 1: every hour row on The clock ----------
 
-HOURS = {9: 400, 10: 1000, 14: -1980}  # hand-worked in the module docstring
+HOURS = {9: 400, 10: 1020, 14: -2020}  # hand-worked in the module docstring
 
 
 @pytest.mark.parametrize(("hour", "expected"), sorted(HOURS.items()))
@@ -144,7 +145,7 @@ def test_each_hour_row_prints_the_total_of_the_trades_it_opens(hour, expected):
 
 def test_the_clock_fact_leads_with_the_figure_its_trades_page_totals():
     lead = SF.facts(CTX, IMP)["clock"]["lead"]
-    assert (lead.hour, printed(lead.net)) == (14, -1980)
+    assert (lead.hour, printed(lead.net)) == (14, -2020)
 
 
 # ---------- Gate 1: every figure on the clock hero that opens trades ----------
@@ -179,7 +180,7 @@ def test_every_hero_figure_prints_the_total_of_the_trades_it_opens():
 
 @pytest.mark.parametrize(
     ("label", "expected"),
-    [("Held past the day", -304), ("Closed the same day", -595)],  # parts of the result, by hand
+    [("Held past the day", -305), ("Closed the same day", -595)],  # parts of the result, by hand
 )
 def test_held_overnight_prints_its_trades_lists_total(label, expected):
     row = next(r for r in N.overnight(TRIPS)["rows"] if r["name"] == label)
@@ -189,8 +190,9 @@ def test_held_overnight_prints_its_trades_lists_total(label, expected):
 def test_the_held_overnight_block_adds_up_to_the_list_its_count_opens():
     """The block prints its two rows; the line under it opens every trade they count."""
     block = next(b for b in H._clock_blocks(RECORD) if b.key == "overnight")
-    # the two parts add up to the result cut once (the docstring's -899), and so do the list's heads
-    assert sum(printed(s.net) for s in block.sides) == opened_total(block.href) == -304 - 595
+    # the two parts add up to the result rounded once (the docstring's -900), and so do the list's
+    # heads
+    assert sum(printed(s.net) for s in block.sides) == opened_total(block.href) == -305 - 595
 
 
 def test_a_grid_cell_prints_the_total_of_the_trades_it_opens():
@@ -203,4 +205,4 @@ def test_a_grid_cell_prints_the_total_of_the_trades_it_opens():
         for c in row["cells"]
         if c["hour"] == 14
     )
-    assert printed(cell["net"]) == opened_total(cell["href"]) == -396
+    assert printed(cell["net"]) == opened_total(cell["href"]) == -404
