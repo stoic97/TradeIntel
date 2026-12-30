@@ -7,11 +7,12 @@ book read in another order). None restates how net is worked out.
 Held here: days add up to the whole; books add up to the whole; same-day plus held is every
 closed trade; each broker's figures add up to the combined page (definitions 18); shuffling the
 rows changes nothing; a zero-result trade changes the counts and nothing else; fills in any
-order, or split across two uploads, pair into the same trips.
+order pair into the same trips; a record split in two uploads, put through the real upload path
+(``files_kept``, ``combine`` and Dhan's reader), pairs into the same trips as one upload.
 
 Not held yet, and said so on the ticket: gross - charges = net through the charges code (needs the
-charges slice); one figure key printing one value on every page, and a figure that opens trades
-equal to the sum it opens as printed (the page-reading tests already pin the second).
+charges slice); a figure that opens trades equal to the sum it opens as printed (the page-reading tests already
+pin it; rikk will say whether it is held here).
 """
 
 from __future__ import annotations
@@ -136,9 +137,7 @@ def test_a_zero_result_trade_changes_the_counts_and_nothing_else(trips, data):
 
 @RUN
 @given(gen.fills(), st.randoms(use_true_random=False), st.integers(0, 100))
-def test_fills_in_any_order_or_split_in_two_uploads_pair_into_the_same_trips(
-    fills, rng: random.Random, cut: int
-):
+def test_fills_in_any_order_pair_into_the_same_trips(fills, rng: random.Random, cut: int):
     from services.production.ctr.reconstruct import reconstruct
 
     def read(batch):
@@ -157,3 +156,92 @@ def test_fills_in_any_order_or_split_in_two_uploads_pair_into_the_same_trips(
     assert read(mixed) == whole
     at = cut * len(mixed) // 100
     assert read(mixed[at:] + mixed[:at]) == whole
+
+
+# ---------- a record split in two uploads, through the real upload path ----------
+
+DHAN_HEADER = (
+    "Date,Time,Name,Buy/Sell,Order,Exchange,Segment,Quantity/Lot,Trade Price,Trade Value,Status"
+)
+CONTRACTS = ("NIFTY 01 JAN 24000 CALL", "NIFTY 01 JAN 24500 CALL")
+
+
+def _dhan_row(day: int, minute: int, name: str, side: str, qty: int, price: Decimal) -> str:
+    """One row of Dhan's tradebook (MARGIN, so no intraday pairing rule applies)."""
+    return (
+        f"2026-11-{day:02d},09:{minute:02d}:00,{name},{side},MARGIN,NSE,Derivative,{qty},"
+        f"{price:.2f},{qty * price:.2f},Traded"
+    )
+
+
+def _file(rows: list[str]) -> str:
+    return DHAN_HEADER + "\n" + "\n".join(rows) + "\n"
+
+
+def _trips_of(text: str):
+    from services.production.ctr.adapters import dhan_tradebook
+    from services.production.ctr.reconstruct import reconstruct
+
+    result = reconstruct(
+        dhan_tradebook.parse(text.splitlines(), trader_id="T01", raw_hash="a" * 64).fills
+    )
+    return (
+        [
+            (t.contract_key, t.entry_ts, t.exit_ts, t.quantity, t.gross_pnl)
+            for t in result.round_trips
+        ],
+        [(o.contract_key, o.quantity) for o in result.open_positions],
+    )
+
+
+@st.composite
+def _two_days_of_rows(draw):
+    """Rows of one Dhan tradebook on 2 and 3 Nov: each day with at least one row."""
+    steps = draw(
+        st.lists(
+            st.tuples(
+                st.sampled_from((2, 3)),
+                st.sampled_from(CONTRACTS),
+                st.sampled_from(("BUY", "SELL")),
+                st.integers(1, 20),
+                st.integers(100, 9999),
+            ),
+            min_size=2,
+            max_size=10,
+        )
+    )
+    days = {s[0] for s in steps}
+    if days != {2, 3}:
+        steps[0] = (2, *steps[0][1:])
+        steps[-1] = (3, *steps[-1][1:])
+    steps.sort(key=lambda s: s[0])  # a file's rows run in time order
+    rows = [
+        (day, _dhan_row(day, 10 + i, name, side, qty, Decimal(paise) / 100))
+        for i, (day, name, side, qty, paise) in enumerate(steps)
+    ]
+    return rows
+
+
+@RUN
+@given(_two_days_of_rows())
+def test_a_record_split_in_two_uploads_pairs_like_one_upload(rows):
+    from services.production.ctr.intake import pipeline
+
+    first = _file([r for d, r in rows if d == 2])
+    second = _file([r for d, r in rows if d == 3])
+    whole = _file([r for _, r in rows])
+    # The second upload falls on days after the first's, so the first stays in the record.
+    assert pipeline.files_kept([first], second) == [0]
+    assert _trips_of(pipeline.combine([first, second])) == _trips_of(whole)
+
+
+@RUN
+@given(_two_days_of_rows())
+def test_a_second_upload_that_repeats_a_row_replaces_the_first_and_counts_nothing_twice(rows):
+    from services.production.ctr.intake import pipeline
+
+    first = _file([r for d, r in rows if d == 2])
+    repeats = _file([next(r for d, r in rows if d == 2)] + [r for d, r in rows if d == 3])
+    # It shares a day with the first, so it is a newer download of that day: the record is it alone.
+    assert pipeline.files_kept([first], repeats) == []
+    assert _trips_of(pipeline.combine([repeats])) == _trips_of(repeats)
