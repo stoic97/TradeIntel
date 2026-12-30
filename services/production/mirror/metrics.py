@@ -1262,13 +1262,15 @@ def _larger_per_trade(hours: list[ClockHour], largest: ClockHour) -> ClockHour |
     """The hour larger per trade than the largest total, among hours of 30 trades or more.
 
     A one-trade hour is always "large per trade", so it is not set beside a total. Whole
-    rupees, as the page prints them: two hours that read the same are not larger or smaller.
+    rupees, as the page prints them (half away from zero): two hours that read the same are not
+    larger or smaller.
     """
     counted = [h for h in hours if h.trips >= CLOCK_MINIMUM_TRADES]
     if not counted:
         return None
     other = max(counted, key=lambda h: (abs(h.per_trade), h.trips))
-    return other if int(abs(other.per_trade)) > int(abs(largest.per_trade)) else None
+    shown, largest_shown = _round(abs(other.per_trade), "1"), _round(abs(largest.per_trade), "1")
+    return other if shown > largest_shown else None
 
 
 def clocks_by_book(trips: list[Trip], nets: Mapping[str, Decimal] | None = None) -> list[BookClock]:
@@ -2642,7 +2644,8 @@ def past_amount(trips: list[Trip], amount: Decimal) -> PastAmount:
         amount=amount,
         count=len(past),
         trip_ids=[t.trip_id for t in past],
-        beyond=sum((_round(-t.net) - amount for t in past), Decimal(0)),
+        # Exact, so the page rounds it once: a loss rounded to the paisa first would round twice.
+        beyond=sum((-t.net - amount for t in past), Decimal(0)),
         same_day=len(same_day),
         held_past_day=len(trips) - len(same_day),
         state=s.ResultState.COUNTED_FACT if same_day else s.ResultState.INSUFFICIENT_SAMPLE,

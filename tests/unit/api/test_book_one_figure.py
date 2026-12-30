@@ -5,7 +5,7 @@ Found in 1167's train-4 UAT: on /mirror under "Your books", All books printed on
 rupee away from the same book filtered to itself (headline, dial and row), and from the sum of its
 own by-year line. All books prints each book as its part of the whole record (1140's
 ``formatting.printed_parts``, a book nudged a rupee so the books add up to the record), while the
-filtered report printed the book's own cut, and the by-year line was allocated to that own cut.
+filtered report printed the book's own rounding, and the by-year line was allocated to that.
 
 The rule now, decided once (``formatting.printed_record``): the record is rounded once; its books
 are its parts (1140); a book folded into "Other options" is its part of that row; a book's years
@@ -13,26 +13,28 @@ are its parts. Every surface reads those figures: the All books row, the by-year
 filtered to one book over every year, whose headline, dial and row print the book's figure.
 
 The record is made up, its paise chosen so rounding each figure on its own differs by a rupee.
-Worked by hand before any run (cut = toward zero, as every rupee figure is cut):
+Worked by hand before any run (each figure rounded once, to the nearer rupee, half away from
+zero, as every rupee figure is):
 
-    NIFTY options      2024  one trade  -10.40
-                       2025  one trade  -20.40      book  -30.80, own cut -30
-    BANKNIFTY options  2025  one trade   -5.40      book   -5.40, own cut  -5
-    Stocks and ETFs    2025  one trade   -2.70      book   -2.70, own cut  -2
+    NIFTY options      2024  one trade  -10.25
+                       2025  one trade  -20.20      book  -30.45, own rounding -30
+    BANKNIFTY options  2025  one trade   -5.40      book   -5.40, own rounding  -5
+    Stocks and ETFs    2025  one trade   -2.40      book   -2.40, own rounding  -2
 
-    record  -38.90, printed -38. The books' own cuts add to -37: a rupee short. It goes to the
-            book whose cut dropped the most (NIFTY 0.80, BANKNIFTY 0.40, stocks 0.70): NIFTY.
+    record  -38.25, printed -38. The books' own roundings add to -37: a rupee short. It goes to
+            the book whose rounding moved it furthest (NIFTY 0.45, BANKNIFTY 0.40, stocks 0.40):
+            NIFTY.
     books   NIFTY -31, BANKNIFTY -5, Stocks and ETFs -2      (add to -38)
     groups  option trades -36 (= -31 + -5), stocks, ETFs and futures -2   (add to -38)
-    NIFTY's years: own cuts -10 and -20 add to -30, a rupee short of -31; the two dropped 0.40
-            each, a tie, so the earlier year takes it: 2024 -11, 2025 -20   (add to -31)
+    NIFTY's years: own roundings -10 and -20 add to -30, a rupee short of -31; 2024's moved
+            0.25 and 2025's 0.20, so 2024 takes it: 2024 -11, 2025 -20   (add to -31)
     Filtered to NIFTY options: headline "Your option trades lost ₹31", dial -₹31, row -₹31,
             the same by-year line. Before: -₹30 there, and the years -10 and -20 everywhere.
 
 With books folded (the minimum of 20 trades not lowered), NIFTY and BANKNIFTY are one "Other
-options" row: -36.20, printed -36 (its part of -38: cuts -36 and -2 add to -38, nothing moves).
-NIFTY filtered is its part of that row: cuts -5 (BANKNIFTY) and -30 (NIFTY) add to -35, a rupee
-short of -36, and NIFTY dropped the most (0.80 against 0.40): NIFTY -31, BANKNIFTY -5.
+options" row: -35.85, printed -36 (its part of -38: -36 and -2 add to -38, nothing moves).
+NIFTY filtered is its part of that row: roundings -5 (BANKNIFTY) and -30 (NIFTY) add to -35, a
+rupee short of -36, and NIFTY's moved furthest (0.45 against 0.40): NIFTY -31, BANKNIFTY -5.
 """
 
 from __future__ import annotations
@@ -74,10 +76,10 @@ def _trip(tid: str, day: str, net: str, symbol: str, option: bool = True) -> mx.
 
 
 RECORD = [
-    _trip("n24", "2024-03-04", "-10.40", "NIFTY"),
-    _trip("n25", "2025-03-04", "-20.40", "NIFTY"),
+    _trip("n24", "2024-03-04", "-10.25", "NIFTY"),
+    _trip("n25", "2025-03-04", "-20.20", "NIFTY"),
     _trip("b25", "2025-03-05", "-5.40", "BANKNIFTY"),
-    _trip("w25", "2025-03-06", "-2.70", "WIDGETETF", option=False),
+    _trip("w25", "2025-03-06", "-2.40", "WIDGETETF", option=False),
 ]
 
 
@@ -168,7 +170,7 @@ def test_a_year_alone_prints_its_books_years_added_up(report, monkeypatch):
 
 def test_where_the_money_went_prints_the_books_figure_filtered_to_itself(report, monkeypatch):
     """Scope's first page sums to the result it prints (26 Dec 2026): filtered to NIFTY options,
-    the result is NIFTY's -31 (its part of the record, its own cut -30), so Where the money went
+    the result is NIFTY's -31 (its part of the record, its own rounding -30), so Where the money went
     says -31 too, as the headline and the dial do."""
     monkeypatch.setattr(mx, "NAMED_BOOK_MINIMUM", 1)
     choose(report, "NIFTY options")

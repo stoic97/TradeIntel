@@ -59,8 +59,9 @@ def test_a_button_takes_the_kits_kinds_and_can_be_disabled():
 
 
 def test_money_is_written_by_the_filters_and_coloured_by_its_sign():
+    # -12,345.6 is past half a rupee: away from zero, -12,346.
     assert str(call("money", Decimal("-12345.6"))) == (
-        f'<span class="num num--loss">{MINUS}₹12,345</span>'
+        f'<span class="num num--loss">{MINUS}₹12,346</span>'
     )
     assert str(call("money", Decimal(4500), size="medium")) == (
         '<span class="num num--medium num--gain">+₹4,500</span>'

@@ -143,11 +143,12 @@ def paise_trip(tid: str, day: str, net: str) -> mx.Trip:
     )
 
 
-# Two days with paise, worked by hand. Rupees are written cut toward zero (formatting.whole).
-#   2 Mar +0.60, ending at 0.60;  3 Mar +0.60, ending at 1.20.
-# The last day as the candle holds it: +0.60, written ₹0. Its row: the closes as written,
-# ₹1 (1.20) less ₹0 (0.60) = +₹1. The readout printed ₹0 beside a row of +₹1.
-PAISE = [paise_trip("p1", "2026-03-02", "0.60"), paise_trip("p2", "2026-03-03", "0.60")]
+# Two days with paise, worked by hand. Rupees are rounded once, half away from zero
+# (formatting.whole).
+#   2 Mar +0.40, ending at 0.40;  3 Mar +0.40, ending at 0.80.
+# The last day as the candle holds it: +0.40, under half, written ₹0. Its row: the closes as
+# written, ₹1 (0.80) less ₹0 (0.40) = +₹1. The readout printed ₹0 beside a row of +₹1.
+PAISE = [paise_trip("p1", "2026-03-02", "0.40"), paise_trip("p2", "2026-03-03", "0.40")]
 
 
 def test_with_paise_the_readout_prints_the_rows_figure(demo, monkeypatch):
@@ -166,8 +167,9 @@ def test_with_paise_the_readout_prints_the_rows_figure(demo, monkeypatch):
 # Each row's "In the day" figure is the difference of the closes as written (the card's rendered
 # digests that once pinned it left with the card). The rule, worked by hand:
 #   2 Mar +100.40, ending at 100.40;  3 Mar -50.70, ending at 49.70;  4 Mar +20.90, ending at 70.60.
-#   Rows, newest first: 4 Mar 70 - 49 = +₹21, ended ₹70; 3 Mar 49 - 100 = −₹51, ended ₹49;
-#   2 Mar 100 - 0 = +₹100, ended ₹100. The column adds up to its last "Ended at": 21 - 51 + 100 = 70.
+#   Closes as written, half away from zero: 100.40 -> 100, 49.70 -> 50, 70.60 -> 71.
+#   Rows, newest first: 4 Mar 71 - 50 = +₹21, ended ₹71; 3 Mar 50 - 100 = −₹50, ended ₹50;
+#   2 Mar 100 - 0 = +₹100, ended ₹100. The column adds up to its last "Ended at": 21 - 50 + 100 = 71.
 WORKED = [
     paise_trip("w1", "2026-03-02", "100.40"),
     paise_trip("w2", "2026-03-03", "-50.70"),
@@ -185,4 +187,4 @@ def test_the_cards_rows_match_a_hand_worked_record(demo, monkeypatch):
         [formatting.rupees(r["net_shown"]), formatting.rupees(r["candle"].close)]
         for r in view["rows"]
     ]
-    assert rows == [["+₹21", "+₹70"], ["−₹51", "+₹49"], ["+₹100", "+₹100"]]
+    assert rows == [["+₹21", "+₹71"], ["−₹50", "+₹50"], ["+₹100", "+₹100"]]

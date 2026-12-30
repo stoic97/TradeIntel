@@ -46,7 +46,7 @@ def test_indian_grouping_is_three_digits_then_pairs(n, written):
 @pytest.mark.parametrize(
     "value,written",
     [
-        (Decimal("-12345.67"), f"{MINUS}₹12,345"),
+        (Decimal("-12345.67"), f"{MINUS}₹12,346"),  # .67 is past half: away from zero
         (Decimal(4500), "+₹4,500"),
         (Decimal(1234567), "+₹12,34,567"),
         (0, "₹0"),
@@ -66,11 +66,12 @@ def test_an_amount_is_written_without_a_plus():
     assert rupees(1500000, signed=False) == "₹15,00,000"
 
 
-def test_figures_are_cut_toward_zero_as_the_templates_always_cut_them():
-    """int() did this in every template; the filter keeps it so no figure changes."""
-    assert rupees(Decimal("999.99")) == "+₹999"
-    assert rupees(Decimal("-999.99")) == f"{MINUS}₹999"
-    assert rupees(Decimal("-0.40")) == "₹0"
+def test_figures_are_rounded_once_half_away_from_zero():
+    """To the nearer rupee; exactly half way, away from zero on either side."""
+    assert rupees(Decimal("999.99")) == "+₹1,000"  # .99 is past half: up to 1,000
+    assert rupees(Decimal("-999.99")) == f"{MINUS}₹1,000"  # past half: away from zero
+    assert rupees(Decimal("-0.40")) == "₹0"  # under half: the nearer rupee, 0
+    assert rupees(Decimal("-0.50")) == f"{MINUS}₹1"  # half way: away from zero
 
 
 @pytest.mark.parametrize(

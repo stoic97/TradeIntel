@@ -1,17 +1,18 @@
 """The best-five and worst-five days' totals are the sum of the five day figures printed under
 them, to the rupee, on the money hero, its Numbers to remember and the two days pages.
 
-Each day's figure is cut to whole rupees as it is printed (toward zero); the totals cut the exact
-sum of the five days once. With paise on every day the two differ.
+Each day's figure is rounded to whole rupees as it is printed (once, half away from zero); the
+totals round the exact sum of the five days once. With paise on every day the two differ.
 
 The record is made up: NIFTY options, 10 weekdays, two trades each, closed in this order:
     days 1-5    -100.60 then  -0.70   day -101.30, printed -101
-    days 6-10    +50.70 then  +0.10   day  +50.80, printed  +50
-Worked by hand, each trade cut along its day's running result (scope_map.trade_nets):
-    -100.60 -> -100, then -101.30 -> -101: the trades print -100 and -1, the day -101
-     +50.70 ->  +50, then  +50.80 ->  +50: the trades print  +50 and  0, the day  +50
-So the five worst days print -101 five times and add to -505 (the exact sum -506.50, cut once,
-prints -506); the five best print +50 five times and add to +250 (exact +254.00 prints +254).
+    days 6-10    +50.70 then  +0.10   day  +50.80, printed  +51
+Worked by hand, each trade rounded along its day's running result (scope_map.trade_nets):
+    -100.60 -> -101, then -101.30 -> -101: the trades print -101 and 0, the day -101
+     +50.70 ->  +51, then  +50.80 ->  +51: the trades print  +51 and 0, the day  +51
+So the five worst days print -101 five times and add to -505 (the exact sum -506.50, rounded
+once, half away from zero, prints -507); the five best print +51 five times and add to +255
+(exact +254.00 prints +254).
 """
 
 from __future__ import annotations
@@ -32,7 +33,7 @@ from tests.helpers.scope_chapters import IMP
 
 D = Decimal
 FIRST_MONDAY = datetime.fromisoformat("2026-09-07T00:00:00+05:30")
-WORST, BEST = -505, 250  # hand-worked in the module docstring
+WORST, BEST = -505, 255  # hand-worked in the module docstring
 
 
 def _trip(tid: str, day: datetime, minute: int, net: str) -> mx.Trip:
@@ -95,9 +96,9 @@ def printed_days(key: str) -> list[int]:
 
 
 def test_the_fixture_is_where_the_two_ways_of_rounding_differ():
-    assert printed_days("worst_days") == [-101] * 5 and printed_days("best_days") == [50] * 5
+    assert printed_days("worst_days") == [-101] * 5 and printed_days("best_days") == [51] * 5
     exact = sum((d.net for d in CTX["worst_days"].days), D(0))
-    assert formatting.whole(exact) == -506 != WORST
+    assert formatting.whole(exact) == -507 != WORST
 
 
 @pytest.mark.parametrize(

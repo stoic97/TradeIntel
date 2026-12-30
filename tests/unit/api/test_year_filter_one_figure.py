@@ -6,19 +6,22 @@ as a record of its own, so its headline, dial and row could read a rupee off the
 book's by-year line on All books.
 
 The record is made up (paise chosen so rounding each year on its own is a rupee off), the same
-four trades as 1200's. Worked by hand before any run (cut = toward zero):
+four trades as 1200's. Worked by hand before any run (each figure rounded once, to the nearer
+rupee, half away from zero):
 
-    NIFTY options      2024  -10.40   2025  -20.40     book -30.80
+    NIFTY options      2024  -10.25   2025  -20.20     book -30.45
     BANKNIFTY options  2025   -5.40                    book  -5.40
-    Stocks and ETFs    2025   -2.70                    book  -2.70
+    Stocks and ETFs    2025   -2.40                    book  -2.40
 
-    1200 (unchanged): record -38.90 prints -38; books NIFTY -31, BANKNIFTY -5, stocks -2.
-    NIFTY's years are parts of -31: own cuts -10 and -20 are a rupee short, the tie goes to the
-    earlier year: 2024 -11, 2025 -20.  BANKNIFTY 2025 -5.  Stocks 2025 -2.
-    A year with a book is that book's part: 2024 + NIFTY -11 (its own cut was -10, a rupee off),
-    2025 + NIFTY -20, 2025 + BANKNIFTY -5.
+    1200: record -38.25 prints -38; books NIFTY -31, BANKNIFTY -5, stocks -2 (their own
+    roundings -30, -5 and -2 are a rupee short; NIFTY's rounding moved it furthest, 0.45).
+    NIFTY's years are parts of -31: own roundings -10 and -20 are a rupee short, and 2024's moved
+    further (0.25 against 0.20): 2024 -11, 2025 -20.  BANKNIFTY 2025 -5.  Stocks 2025 -2.
+    A year with a book is that book's part: 2024 + NIFTY -11 (its own rounding was -10, a rupee
+    off), 2025 + NIFTY -20, 2025 + BANKNIFTY -5.
     A year with no book is the sum of its books' years: 2024 -11; 2025 -20 - 5 - 2 = -27 (its own
-    cut was -28: -20.40 - 5.40 - 2.70 = -28.50). The years add up to the record: -11 - 27 = -38.
+    rounding was -28: -20.20 - 5.40 - 2.40 = -28.00). The years add up to the record:
+    -11 - 27 = -38.
     On the 2025 page the rows are NIFTY -20, BANKNIFTY -5, Stocks and ETFs -2 (add to -27),
     the option trades line -25, the stock, ETF and futures line -2.
 """
@@ -61,10 +64,10 @@ def _trip(tid: str, day: str, net: str, symbol: str, option: bool = True) -> mx.
 
 
 RECORD = [
-    _trip("n24", "2024-03-04", "-10.40", "NIFTY"),
-    _trip("n25", "2025-03-04", "-20.40", "NIFTY"),
+    _trip("n24", "2024-03-04", "-10.25", "NIFTY"),
+    _trip("n25", "2025-03-04", "-20.20", "NIFTY"),
     _trip("b25", "2025-03-05", "-5.40", "BANKNIFTY"),
-    _trip("w25", "2025-03-06", "-2.70", "WIDGETETF", option=False),
+    _trip("w25", "2025-03-06", "-2.40", "WIDGETETF", option=False),
 ]
 
 
@@ -108,7 +111,7 @@ def test_a_year_with_a_book_prints_the_figure_on_that_books_by_year_line(report)
 def test_a_year_with_no_book_prints_its_books_years_added_up(report):
     choose(report, period="2025")
     page = read(report)
-    assert page["centre"] == D(-27), page["rows"]  # -20 - 5 - 2, not its own cut -28
+    assert page["centre"] == D(-27), page["rows"]  # -20 - 5 - 2, not its own rounding -28
     # Changed by hand (one story): the headline is the year's result, no longer its two groups.
     assert page["headline"] == D(-27)
     choose(report, period="2024")

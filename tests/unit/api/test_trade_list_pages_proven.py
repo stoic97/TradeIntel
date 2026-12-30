@@ -12,11 +12,11 @@ sold at 11.00 for +100 and a loser at 9.50 for -50 gross.
 After charges [TICKET-1111] (MCX options, Dhan; fees per trip = buy side + sell side + brokerage
 40 + GST 7.20; buy side 0.000418*Vb + 0.000001*Vb + 0.00003*Vb + 18% GST on the first two; sell side
 0.0005*Vs CTT + 0.000418*Vs + 0.000001*Vs + 18% GST on the last two), the rows show NET, whole
-rupees toward zero:
+rupees, rounded once, half away from zero:
   winner  Vb 1,000 Vs 1,100: buy 0.52442, sell 1.093862, +47.2 = 48.818282. +100 -> +51.181718
-          (shows +51).
+          (shows +51 alone).
   loser   Vb 1,000 Vs 950: buy 0.52442, sell 0.944699, +47.2 = 48.669119. -50 -> -98.669119
-          (shows -98).
+          (shows -99 alone).
 """
 
 from __future__ import annotations
@@ -134,21 +134,24 @@ def test_two_hundred_trades_are_exactly_two_full_pages(client, engine):
 # ---------- 3. a figure's link into a list of more than a hundred, its pages adding up ----------
 # 150 trades, every fifth a loser: 30 losers, 120 winners of +100 gross each, +51.181718 net (see
 # the header). Your numbers counts 120 winners; their list runs over two pages (100 and 20) and
-# its rows (+51 each) add up to +6,120 (was +12,000 gross); the heading adds the unrounded nets:
-# 120 x 51.181718 = 6,141.8 -> 6,141.
+# its rows are each trade's figure along its day, worked below (+12,000 gross).
 # One trade, one figure (1167, Pawan's ruling): each row prints its day page's figure, the step
-# between the day's running result before it and after it, both as printed (paise half-up, then
-# cut toward zero); the heading is the rows as printed. A day runs loser, then four winners, eight
-# times over (forty a day, closed in the order opened). The first five of a day:
-#   L  -98.669119 -> running  -98.67, printed  -98
-#   W  +51.181718 -> running  -47.49, printed  -47: the winner prints -47 - (-98) = +51
-#   W                running   +3.69, printed   +3: +3 - (-47) = +50
-#   W                running  +54.88, printed  +54: +51
-#   W                running +106.06, printed +106: +52
-# Each block of five adds +106.057753, so the running result stays above zero after the first,
-# and the 50 (the crossing of zero) comes once a day. Worked block by block: a forty-trade day's
-# 32 winners print 23 x 51, 8 x 52 and 1 x 50 = 1,639; the last day (thirty trades) 24 winners,
-# 17 x 51, 6 x 52 and 1 x 50 = 1,229. In all: 86 x 51 + 30 x 52 + 4 x 50 = 6,146, the heading.
+# between the day's running result before it and after it, both as printed (each rounded once,
+# half away from zero); the heading is the rows as printed. A day runs loser, then four winners,
+# eight times over (forty a day, closed in the order opened). Each block of five adds
+# -98.669119 + 4 x 51.181718 = +106.057753. Block by block, R the running result at its start:
+#   R =   0:        L ->  -98.67, printed  -99;  W -> -47.49 (-47) +52;  +3.69 (4) +51;
+#                   +54.88 (55) +51;  +106.06 (106) +51
+#   R = 106.06:     L -> 7.39 (7);  58.57 (59) +52;  109.75 (110) +51;  160.93 (161) +51;
+#                   212.12 (212) +51
+#   R = 212.12:     L -> 113.45 (113);  164.63 (165) +52;  215.81 (216) +51;  266.99 (267) +51;
+#                   318.17 (318) +51
+#   R = 318.17:     L -> 219.50 (220);  270.69 (271) +51;  321.87 (322) +51;  373.05 (373) +51;
+#                   424.23 (424) +51
+#   R = 424.23 and on: each step's paise stay on the same side of the half, +51 each.
+# So a forty-trade day's 32 winners print 3 x 52 and 29 x 51 = 1,635; the last day (thirty
+# trades, six blocks) 24 winners, 3 x 52 and 21 x 51 = 1,227. In all, over three forty-trade days
+# and the last: 12 x 52 + 108 x 51 = 624 + 5,508 = 6,132, the heading.
 
 
 def test_a_figures_link_opens_exactly_its_trades_across_pages(client, engine):
@@ -159,21 +162,15 @@ def test_a_figures_link_opens_exactly_its_trades_across_pages(client, engine):
     pages = follow(client, href)
     assert [rows_on(p) for p in pages] == [100, 20]
     every = [r for p in pages for r in results(p)]
-    assert len(every) == 120 and set(every) == {50, 51, 52}  # was {51, 52} in 1140, {100} gross
-    assert (every.count(51), every.count(52), every.count(50)) == (
-        86,
-        30,
-        4,
-    )  # the derivation above
-    assert (
-        sum(every) == 6_146
-    )  # was 6_141 in 1140 (the unrounded sum, cut): now the rows as printed
+    assert len(every) == 120 and set(every) == {51, 52}  # {100} gross
+    assert (every.count(51), every.count(52)) == (108, 12)  # the derivation above
+    assert sum(every) == 6_132  # the rows as printed, not the unrounded sum rounded once
     head = re.sub(
         r"<[^>]+>",
         "",
         re.search(r'<div class="trades__title">.*?</div>', pages[0], re.DOTALL).group(0),
     )
-    assert "120 trades" in head and "6,146" in head  # the heading counts the whole list, not a page
+    assert "120 trades" in head and "6,132" in head  # the heading counts the whole list, not a page
 
 
 # ---------- 1, 2. The order of a list of several groups, and its headings ----------
@@ -239,16 +236,14 @@ def test_the_group_headings_read_as_ruled(client, engine):
 # A bought 5000 call (10.00 -> 12.00, +200) and a sold 5100 call (4.00 -> 5.00, -100), opened
 # and closed together: one position, +100. After charges [TICKET-1111]: bought leg Vb 1,000 Vs
 # 1,200: buy 0.52442, sell 1.193304, +47.2 = 48.917724, +200 -> +151.082276 (shows +151); sold leg
-# Vb 500 Vs 400: buy 0.26221, sell 0.397768, +47.2 = 47.859978, -100 -> -147.859978 (shows -147);
-# position +3.222298 (shows +3). After printed parts (formatting.printed_parts, TICKET-1140) the
-# legs add up to the position's +3:
+# Vb 500 Vs 400: buy 0.26221, sell 0.397768, +47.2 = 47.859978, -100 -> -147.859978 (shows -148);
+# position +3.222298 (shows +3). After printed parts (formatting.printed_parts) the legs add up to
+# the position's +3:
 #   parts      bought leg +151.082276, sold leg -147.859978
-#   own cuts   +151 and -147, which add up to +4
-#   total      once-rounded: 151.082276 - 147.859978 = +3.222298, cut toward zero = +3
-#   short      3 - 4 = -1, so one part moves down a rupee: the one whose cut dropped the most of
-#              it (largest remainder): the bought leg dropped 0.082276, the sold leg 0.859978
-#              (cut toward zero raised it from -147.859978 to -147) -> the sold leg.
-#   printed    bought +151, sold -148 (151 - 148 = +3). Was -147 before 1140.
+#   own        each rounded once, half away from zero: +151 and -148, which add up to +3
+#   total      once-rounded: 151.082276 - 147.859978 = +3.222298 -> +3
+#   short      3 - 3 = 0, so no part moves.
+#   printed    bought +151, sold -148 (151 - 148 = +3).
 # Written down as it ships: one row named by the
 # underlying and its count of legs, then each leg's side, strike, result, quantity and prices
 # under it, in the open; only a one-line trade puts its prices behind "Prices".

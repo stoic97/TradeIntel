@@ -338,10 +338,11 @@ def test_each_rows_result_is_the_one_figure_the_day_pages_trade_list_prints():
     raw net, so it matches the day's trade list to the rupee.
 
     Two trades closed one day, each net +100.60 (so a day of +201.20). By hand, the way every
-    page prints a day: the running result after the first is 100.60, printed ₹100; after the
+    page prints a day, each rounded once, half away from zero: the running result after the
+    first is 100.60, printed ₹101; after the
     second 201.20, printed ₹201; a trade is the step between them. So the first trade prints
-    +₹100 and the second +₹101 (the day's two trades add up to the day's +₹201). The second
-    trade's own net, 100.60, would print +₹100 and the pair would add to +₹200."""
+    +₹101 and the second 201 - 101 = +₹100 (the day's two trades add up to the day's +₹201). The
+    second trade's own net, 100.60, would print +₹101 and the pair would add to +₹202."""
     from services.production.api import scope_map as SM
     from services.production.mirror import metrics as mx
     from services.shared.schemas import scope_v1 as s
@@ -368,7 +369,7 @@ def test_each_rows_result_is_the_one_figure_the_day_pages_trade_list_prints():
     legs = {t.trip_id: ("NSE", "NIFTY") for t in trips}
     view = DC.build(_NoBars(), MON, trips, legs, {}, None)
     nets = SM.trade_nets(trips)
-    assert nets == {"a": Decimal(100), "b": Decimal(101)}  # worked by hand above
+    assert nets == {"a": Decimal(101), "b": Decimal(100)}  # worked by hand above
     assert {r.trip_id: r.result for r in view["rows"]} == nets
 
 
