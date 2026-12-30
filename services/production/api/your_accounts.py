@@ -27,7 +27,7 @@ The words are new and D9-signed by rikk, as founder, on the ticket (20 Dec 2026)
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
 
 from markupsafe import Markup, escape
@@ -35,7 +35,14 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from services.production.accounts import broker_connection as bc
-from services.production.api import broker_chip, broker_fetch, brokers, fetch_gaps, formatting
+from services.production.api import (
+    broker_chip,
+    broker_fetch,
+    brokers,
+    dhan_reach,
+    fetch_gaps,
+    formatting,
+)
 from services.production.db import models as m
 
 INTRO = (
@@ -128,9 +135,11 @@ def record(sess: Session, trader: m.Trader) -> dict | None:
     """The hero's Your record: his trades and the span Home's Account progress prints, both from
     ``how_you_got_here.build`` (so the two pages never name different dates), and how fresh it is
     today, the IST day Home's stale-file line reads (``year_view.today``): the line as he reads
-    it, and its tone (``ok`` or ``old``). None only when he has no trades."""
+    it, and its tone (``ok`` or ``old``), and the unit its count is in (``outcomes.unit_of``, as
+    every record page counts it). None only when he has no trades."""
     from services.production.api import how_you_got_here as how
     from services.production.api import year_view
+    from services.production.ctr.intake import outcomes
     from services.production.mirror import loader
 
     trips, imp = loader.load_for(sess, trader)
@@ -148,6 +157,7 @@ def record(sess: Session, trader: m.Trader) -> dict | None:
         fresh = FILE_ENDS.format(day=formatting.day(view["last_day"]))
     return {
         "trades": view["trades"],
+        "unit": outcomes.unit_of(imp),
         "first_day": view["first_day"],
         "last_day": view["last_day"],
         "days": view["days"],
@@ -217,6 +227,7 @@ class Row:
     renew_label: str = ""
     connect_href: str = ""  # an uploaded tradebook of a broker Scope connects and he has not
     disconnect_href: str = ""
+    reach: object = None  # Dhan: dhan_reach.Reach, how far back its history gave his trades
 
     @property
     def warn(self) -> bool:
@@ -419,7 +430,10 @@ def for_trader(sess: Session, trader: m.Trader, now: datetime | None = None) -> 
         broker = brokers.BY_KEY.get(key)
         if broker is None:
             continue
-        rows.append(_connected(broker, keys.get(key), apps.get(key), now))
+        row = _connected(broker, keys.get(key), apps.get(key), now)
+        if key == dhan_reach.BROKER:
+            row = replace(row, reach=dhan_reach.for_trader(sess, trader))
+        rows.append(row)
         if broker.today_only:
             banners.extend(_banners(sess, trader, broker, key in uploads))
     connected = set(keys) | set(apps)

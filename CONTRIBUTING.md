@@ -84,6 +84,9 @@ unchanged and the skip reason naming the ruling.
   Stylesheet rules go next to their page's other rules, never appended at the end.
 - A change to a Mirror or Journal figure comes with a hand-calculated fixture or expected
   values, written from the spec, never from program output.
+- A bug fix fills the template's bug-fix line with where else it searched for the same mistake
+  and how many other places had it, each fixed in the PR or named by its ticket number, because
+  in December two kinds of mistake came back after being fixed.
 - Screenshots go **in the PR**, dragged into its description. Never committed, never pushed to
   a branch.
 - No trader data, anywhere: not in code, tests, fixtures, commits, screenshots or the PR
