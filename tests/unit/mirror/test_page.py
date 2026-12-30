@@ -15,6 +15,7 @@ earned and the research gate exists to prevent.
 from __future__ import annotations
 
 import re
+from html import unescape
 
 from fastapi.testclient import TestClient
 
@@ -64,18 +65,26 @@ def test_scope_home_renders(client):
     assert client.get("/mirror").status_code == 200
 
 
-def test_the_chapters_appear_on_home_in_the_order_the_prd_fixes(client):
+def _report_start(client) -> str:
+    """The page Scope home's one way into the report opens: its first page."""
     body = client.get("/mirror").text
-    links = re.findall(r'href="/mirror/chapter/(\d)\?', body)
-    assert list(dict.fromkeys(links)) == ["1", "2", "3", "4"], "the dial, then the list and button"
+    return unescape(re.search(r'<a class="link" href="([^"]+)">The full report, all ', body)[1])
+
+
+def test_the_chapters_appear_on_home_in_the_order_the_prd_fixes(client):
+    # Changed by hand: the chapters left Scope home in rikk's sixth review (26 Dec 2026), and its
+    # one way into them is the full report, whose every page lists the pages chapter by chapter,
+    # in the order the PRD fixes (scope_map.PAGES).
+    pages = re.findall(r'data-page="([a-z-]+)"', client.get(_report_start(client)).text)
+    assert list(dict.fromkeys(pages)) == [p.key for p in S.PAGES]
 
 
 def test_every_fact_is_two_taps_from_home(client):
-    """Handoff 4: Home, a chapter, a fact - never more than three."""
-    reached = set()
-    for n in re.findall(r'href="(/mirror/chapter/\d)\?', client.get("/mirror").text):
-        reached |= set(re.findall(r'href="/mirror/fact/([a-z-]+)\?enter=lens"', client.get(n).text))
-    assert reached == set(S.FACTS)
+    """Handoff 4: Home, a chapter, a fact - never more than three. Changed by hand: Scope home,
+    the report's first page, then any fact from its list of pages (the chapters left home in
+    rikk's sixth review, 26 Dec 2026)."""
+    first = client.get(_report_start(client)).text
+    assert set(re.findall(r'href="/mirror/fact/([a-z-]+)', first)) >= set(S.FACTS)
 
 
 def test_the_headline_figures_are_the_fixture_figures(client):

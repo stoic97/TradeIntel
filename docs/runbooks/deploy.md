@@ -522,6 +522,7 @@ with nothing wrong.
 
     ( cd /srv/scope || { echo "STOP: not on the server"; exit 1; }
       stop() { echo "STOP: $1"; exit 1; }
+      MEANT_OFF="scope-broker-sync.timer"
       LOG=$(journalctl -u scope --since "-3 min" --no-pager) || stop "journalctl failed"
       echo "$LOG" | grep -E "Application startup complete|Traceback"
       echo "$LOG" | grep -q "Application startup complete" || stop "no startup line yet; wait ten seconds and paste this block again"
@@ -530,6 +531,25 @@ with nothing wrong.
       ls migrations/versions | sort | tail -1
       curl -s https://scope.plusev.in/health || stop "curl /health failed"; echo
       curl -s -o /dev/null -w '%{http_code}\n' https://scope.plusev.in/login || stop "curl /login failed"
+      UNITS=$(git ls-tree --name-only HEAD deploy/) || stop "cannot list deploy/ at the checked-out tag"
+      ASK=0
+      for f in $UNITS; do
+        case "$f" in *.timer) ;; *) continue ;; esac
+        t=${f#deploy/}; s=${t%.timer}.service
+        on=$(systemctl is-enabled "$t" 2>/dev/null); test -n "$on" || on=not-found
+        act=$(systemctl is-active "$t" 2>/dev/null); test -n "$act" || act=unknown
+        at=$(systemctl show -p ExecMainStartTimestamp --value "$s" 2>/dev/null)
+        code=$(systemctl show -p ExecMainStatus --value "$s" 2>/dev/null)
+        case "$at" in ''|n/a) last="never run" ;; *) last="last exit $code" ;; esac
+        case "$on" in enabled|enabled-runtime) off= ;; *) off=yes ;; esac
+        case " $MEANT_OFF " in *" $t "*) test -z "$off" || { echo "$t: $on, $act, $last - off (meant to be)"; continue; } ;; esac
+        echo "$t: $on, $act, $last"
+        if test "$on" = not-found; then echo "ANSWER: $t ships in this tag but is not installed"; ASK=$((ASK + 1))
+        elif test -n "$off"; then echo "ANSWER: $t is installed but not enabled ($on)"; ASK=$((ASK + 1))
+        elif test "$act" != active; then echo "ANSWER: $t is enabled but not active ($act), so it does not run"; ASK=$((ASK + 1)); fi
+        case "$last" in "last exit 0"|"never run") ;; *) echo "ANSWER: $s exited $code on its last run; read journalctl -u $s"; ASK=$((ASK + 1)) ;; esac
+      done
+      test "$ASK" = 0 || stop "$ASK ANSWER line(s) above: write each in the deploy log with its answer (step f)"
       echo "DONE check"
     )
 
@@ -538,6 +558,22 @@ the newest migration file (the startup log prints no alembic lines, and `alembic
 cannot run on its own). `/health` says `"code_version":"v2026.11.14"`, **the tag**: a sha
 there means the checkout did not land on the tag. `/login` answers `200`.
 
+Then one line per timer the tag ships, read from `deploy/` at the checked-out tag, never from a
+list kept here: the timer, enabled or not (`systemctl is-enabled`), active or not
+(`systemctl is-active`), and its service's last exit code, or `never run`. systemd forgets a run
+when the box restarts, so `never run` means not since the box last started. For example
+`scope-market.timer: enabled, active, last exit 0`, and
+`scope-broker-sync.timer: disabled, inactive, never run - off (meant to be)`.
+
+A timer that is on `MEANT_OFF` and off prints `off (meant to be)` and asks nothing; today the
+list is `scope-broker-sync.timer` alone, and it changes only by a PR that says why. Any other
+timer that is not installed, not enabled or not active, and any service whose last run exited
+non-zero, prints a line starting `ANSWER:` (TICKET-1411). Every timer is printed first; then, if
+any line starts `ANSWER:`, the block ends in one `STOP:` line instead of `DONE check`. An
+`ANSWER:` line is not fixed by pasting the block again: a person answers it (enable and start the
+timer, run the train's once block that installs it, or say why it stays off), and the line goes
+in the deploy log with that answer (step f).
+
 ### f. Log it
 
 Add the entry at the top of `docs/runbooks/deploys.md`, in the shape the entries there
@@ -545,18 +581,50 @@ use: tag, previous tag, time IST, who ran it, the restore point printed in step 
 alembic revision from step e, the train's ticket ids. Open it as a one-file PR titled
 `deploy: v2026.11.14`. No login ids, passwords or keys in it; the repository is public.
 
-The entry is complete only when it has this line, from the "First-timer pass on production"
-in `docs/runbooks/uat-smoke.md`:
+Lines every entry carries (**Timers** and **Once blocks**, TICKET-1411; **Shipped
+knowingly** and **First-timer pass**, TICKET-1450):
 
-    - **First-timer pass:** who, device, Pass or Fail, time
+- **Timers:** each `ANSWER:` line step e printed, word for word, with its answer; or `none`.
+- **Once blocks:** each one-off block of this train, `run` or `not run`, with the reason (for
+  example `not run: the units were already installed by an earlier train`); or `none on this
+  train`. A once block is a section of this runbook whose heading or bold lead-in says
+  "once" (`### Train 3, once: ...`, `**Production, once, after the deploy that carries it:**`).
+  The train's are the ones new or changed since the previous tag. Paste this on **your own
+  machine**, in a TradeIntel checkout, with `PREV=` and `TAG=` filled:
 
-The pass is run on production, on a phone, by someone who did not build the train; who is a
-name, never a login id. A Fail is a new Bug raised the same day, and the entry names it.
+      ( stop() { echo "STOP: $1"; exit 1; }
+        PREV=v2026.11.07; TAG=v2026.11.14
+        ROOT=$(git rev-parse --show-toplevel 2>/dev/null) || stop "run this in a TradeIntel checkout on your own machine"
+        cd "$ROOT" || stop "cannot enter $ROOT"
+        git fetch --quiet --tags origin || stop "git fetch failed; nothing was compared"
+        T=$(mktemp -d) || stop "mktemp failed"
+        git show "$TAG:docs/runbooks/deploy.md" > "$T/new" || stop "cannot read deploy.md at $TAG"
+        git show "$PREV:docs/runbooks/deploy.md" > "$T/old" || stop "cannot read deploy.md at $PREV"
+        awk -v prev="$PREV" '
+          function once(s) { return (s ~ /^#/ || s ~ /^\*\*/) && tolower(s) ~ /(^|[^a-z])once([^a-z]|$)/ }
+          FNR == 1 { cur = ""; f++ }
+          /^#/ { match($0, /^#+/); if (cur != "" && !(bold == 0 && RLENGTH > lvl)) cur = ""; if (cur == "" && once($0)) { cur = $0; bold = 0; lvl = RLENGTH } }
+          /^\*\*/ { if (cur != "" && bold) cur = ""; if (cur == "" && once($0)) { cur = $0; bold = 1 } }
+          cur != "" { text[f, cur] = text[f, cur] $0 "\n"; if (f == 1 && !(cur in seen)) { seen[cur] = 1; order[++n] = cur } }
+          END { k = 0; for (i = 1; i <= n; i++) if (text[1, order[i]] != text[2, order[i]]) { print "once: " order[i]; k++ }; print k " once block(s) new or changed since " prev }
+        ' "$T/new" "$T/old" || stop "awk failed; nothing was listed"
+        rm -rf "$T"
+        echo "DONE once blocks"
+      )
 
-Every **Shipped knowingly** item names an owner and a fix-by date:
-`what was shipped — owner: name, fix by: YYYY-MM-DD`. Nothing shipped knowingly is written
-`none`. The next train's pre-flight lists the ones still open for the founder (see "Before a
-train" above).
+  Expected: one `once:` line per once block new or changed since `PREV`, a count, and
+  `DONE once blocks`. Each `once:` line goes in the entry as run or not run, with the reason. A
+  once section runs from its heading to the next heading at the same level or above, or from its
+  bold lead-in to the next bold lead-in or heading.
+- **Shipped knowingly:** each item as `what was shipped — owner: name, fix by: YYYY-MM-DD`;
+  or `none`. The next train's pre-flight lists the ones still open for the founder (see
+  "Before a train" above).
+- **First-timer pass:** who, device, Pass or Fail, time. From the "First-timer pass on
+  production" in `docs/runbooks/uat-smoke.md`: run on production, on a phone, by someone who
+  did not build the train; who is a name, never a login id. A Fail is a new Bug raised the
+  same day, and the entry names it.
+
+The entry is complete only when it has its **First-timer pass** line.
 
 ### g. Sync the loop tracker
 

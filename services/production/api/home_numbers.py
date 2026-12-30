@@ -133,6 +133,16 @@ def strip(wf, gross: Decimal, charges: Decimal, net: Decimal) -> dict | None:
     }
 
 
+def money_line(trips, wf) -> dict | None:
+    """Home's one line on the charges, for a record Know your numbers is left off: the strip
+    from the same result and charges the tiles cut, so it says what it would say beside them."""
+    if not trips:
+        return None
+    net = Decimal(formatting.whole(mx.period_result(t.net for t in trips)))
+    charges = charges_of(wf)
+    return strip(wf, net + charges, charges, net)
+
+
 def numbers(trips, nets, wf, gross_only: bool) -> dict:
     """The two columns and the strip; the template computes nothing."""
     # His whole-period result cut once, Home's Net P&L KPI: Gross is it plus the charges cut once.
@@ -167,8 +177,8 @@ def numbers(trips, nets, wf, gross_only: bool) -> dict:
         _tile("Total trades", Fig(len(trips), "count"), trades_href()),
         _tile("Volume", Fig(volume[0], "count", unit=volume[1], noun=volume[1]), trades_href()),
         _tile("Trading days", Fig(days, "count", noun="trading days"), "/numbers"),
-        # No page prints this gross over every trade (the charges page's "Before charges" holds
-        # the trades with charges only; the trades list totals net), so this tile opens nothing.
+        # The charges page's "Before charges" is this gross over every trade, but that page
+        # opens from the Charges tile; this tile opens nothing.
         _tile("Gross P&L", Fig(gross, "rupees"), None),
         _tile(
             "Charges",

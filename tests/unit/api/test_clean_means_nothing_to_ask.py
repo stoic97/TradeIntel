@@ -102,11 +102,14 @@ def test_a_trader_whose_only_gap_is_scopes_rate_table_lands_on_home(client, engi
     assert client.get("/", follow_redirects=False).status_code == 200
 
 
-def test_the_pages_still_say_the_unpriced_trade_is_before_charges(client):
-    """Where the money went, on its chapter and on its own page, keeps its signed line for
-    the one BSE trade (the file's only unpriced trade, by hand)."""
+def test_the_pages_still_say_the_unpriced_trade_has_no_calculated_charge(client):
+    """Where the money went, on its chapter and on its own page, says so for the one BSE trade
+    (the file's only unpriced trade, by hand), counted in Before and After charges."""
     upload(client, content=UNPRICED_CONTRACT)
-    said = "1 trade is not in this: its result is before charges."
+    said = (
+        "1 trade has no calculated charge: Before and After charges count it with no charge "
+        "taken off."
+    )
     assert said in text(client.get("/mirror/chapter/1").text)
     assert said in text(client.get("/mirror/fact/charges").text)
 
