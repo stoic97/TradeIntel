@@ -493,9 +493,11 @@ def test_the_bottom_bar_has_rules_between_journal_and_account(client, engine):
     assert ".bottom-nav { grid-template-columns: repeat(5, minmax(0, 1fr)); }" in app
 
 
+# Hero screens left this list: they mark Scope (1483's ruling, comment 19490, amending 1350's gate
+# line 6 for hero screens only; pinned in test_hero_tab_marks_scope).
 @pytest.mark.parametrize(
     "url",
-    ["/rules", "/rules/set", "/rules/today", "/challenge", "/scope/hero/clock", "/rules/kept"],
+    ["/rules", "/rules/set", "/rules/today", "/challenge", "/rules/kept"],
 )
 def test_rules_is_the_current_item_on_its_pages(client, engine, url):
     send(client)
