@@ -15,7 +15,31 @@ From TICKET-1450 on, an entry is complete only with its **First-timer pass** lin
 `First-timer pass: who, device, Pass or Fail, time`: who is a person's name, never a login id.
 Each **Shipped knowingly** item names an owner and a fix-by date, as
 `what was shipped — owner: name, fix by: YYYY-MM-DD`; write `none` when nothing was. Entries
-older than this are left as they were written.
+older than this are left as they were written; the items in them still open are gathered in
+"Still open, shipped knowingly" below, each with an owner and a fix-by date. A new entry's open
+items are added to that list too, and an item moves to **Closed** once its fix is live.
+
+## Still open, shipped knowingly
+
+The founder reads this list before his go on the next tag (`deploy.md`, "Before a train").
+Gathered on 30 Dec 2026 from the entries below; owners and dates from rikk, 30 Dec.
+
+- 19 Dec, `v2026.12.19`: `SCOPE_MARKET_DIR` is not set on production, so the minute bars are
+  missing; 1409 seeds them, and Pawan deploys it — owner: Vishal, fix by: 2027-01-01
+- 16 Dec, `v2026.12.16`: 899 needs minute bars, which wait on 1409 — owner: Vishal, fix by: 2027-01-01
+- 16 Dec, `v2026.12.16`: 1161 and 1162 need minute bars, which wait on 1409 — owner: rikk, fix by: 2027-01-01
+- 16 Dec, `v2026.12.16`: the iPhone half of 1210; it closes at the first First-timer pass after
+  the next production deploy — owner: rikk, fix by: 2027-01-01
+- 16 Dec, `v2026.12.16`: 912 gate 5, charges checked against a real contract note, which has
+  been shared; 912's UAT Fail, shipped on 30 Nov, folds into this — owner: Vishal, fix by: 2027-01-01
+- 16 Dec, `v2026.12.16`: the broker connector stays behind `require_reviewed`; switching it on
+  waits for consent v4 — owner: rikk, fix by: 2027-01-01
+
+**Closed:** 1137, shipped on 10 Dec with its gate 1 unmet, fixed as 1166 in train 4 · 1103,
+shipped on 26 Nov, fixed and live in `v2026.12.16` · 1108, shipped on
+30 Nov not built: Pawan ruled on 28 Nov to keep the 30-day admin session, so 1501 closes as
+not building · train 4's "accepted on their tests" lines
+(1185, 1191, 1157, 1172, 1173, 1179 and 1212), all Done with `uat-pass`.
 
 ---
 

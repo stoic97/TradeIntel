@@ -293,9 +293,9 @@ behind).
 Expected: two lines and `DONE production against the log`. A `STOP:` line names what to fix;
 the block ends there and your shell stays open.
 
-**Shipped knowingly, still open.** Then read the **Shipped knowingly** items in the deploy
-log's entries and list every one still open, each with its owner and fix-by date, at the top
-of the train page; mark any past its date. The founder reads that list before his go (step c),
+**Shipped knowingly, still open.** Then read the "Still open, shipped knowingly" list at the
+top of `docs/runbooks/deploys.md` and copy every item still open, each with its owner and
+fix-by date, to the top of the train page; mark any past its date. The founder reads that list before his go (step c),
 so nothing shipped knowingly is carried from train to train unseen.
 
 ### a. Refresh staging at the sha the train will tag
@@ -617,8 +617,9 @@ knowingly** and **First-timer pass**, TICKET-1450):
   once section runs from its heading to the next heading at the same level or above, or from its
   bold lead-in to the next bold lead-in or heading.
 - **Shipped knowingly:** each item as `what was shipped — owner: name, fix by: YYYY-MM-DD`;
-  or `none`. The next train's pre-flight lists the ones still open for the founder (see
-  "Before a train" above).
+  or `none`. Add each one to "Still open, shipped knowingly" at the top of `deploys.md`, and
+  move an item there to **Closed** once its fix is live. The next train's pre-flight lists the
+  open ones for the founder (see "Before a train" above).
 - **First-timer pass:** who, device, Pass or Fail, time. From the "First-timer pass on
   production" in `docs/runbooks/uat-smoke.md`: run on production, on a phone, by someone who
   did not build the train; who is a name, never a login id. A Fail is a new Bug raised the
