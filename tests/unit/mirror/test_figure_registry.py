@@ -13,11 +13,19 @@ figure filter (``rupees``, ``count``, ``out_of_a_hundred`` and the rest) is one 
 printed, named ``template: expression``. A place an entry has not claimed yet is listed in
 ``figure_registry_unwritten.txt``, which may only shrink. Home's Know your numbers prints every
 tile through one place, so its tiles are checked by label as well.
+
+A figure is also made wherever ``Figure(...)`` is written: in a template outside a filtered
+``{{ ... }}`` (a macro's argument, a bare ``{{ Figure(...) }}``), and in Python. Each of those is a
+site, named ``<path>::<first argument as written>``, and is held the same way: an entry's
+``sites`` claims it, or it is listed in the same file. A site inside a place is the place's, and
+is not listed twice. (The site rule, the register fields and the sites listed are TICKET-1443's.)
 """
 
 from __future__ import annotations
 
 import ast
+import importlib
+import inspect
 import re
 from decimal import Decimal
 from pathlib import Path
@@ -30,11 +38,13 @@ from tests.helpers.back_in_b1 import trip
 ROOT = Path(__file__).resolve().parents[3]
 TEMPLATES = ROOT / "services/production/api/templates"
 UNWRITTEN = Path(__file__).with_name("figure_registry_unwritten.txt")
+SERVICES = ROOT / "services"
+DEFINITIONS = ROOT / "docs/product/definitions_v1.md"
 
-UNWRITTEN_AT_MOST = 722
-"""The places still without an entry. It only ever comes down: an entry that claims a place takes
-its line out of the file, and this number down with it. (720 plus the two counts of contract-days
-left out that main's mixed-record Home, 1495, added after the list was written.)"""
+UNWRITTEN_AT_MOST = 905
+"""The places and sites still without an entry. It only ever comes down: an entry that claims one
+takes its line out of the file, and this number down with it. (722 places, plus the 210 sites of
+TICKET-1443's baseline that no place holds, less the 27 places the entries' sites now claim.)"""
 
 UNWRITTEN_TILES = frozenset(
     {
@@ -87,18 +97,105 @@ def printed_places() -> set[str]:
 
 
 def unwritten() -> list[str]:
+    """Every line of the list: places (``template: expression``) and sites (``path::argument``)."""
     return [line for line in UNWRITTEN.read_text().splitlines() if line.strip()]
+
+
+def unwritten_places() -> list[str]:
+    return [line for line in unwritten() if FR.SITE not in line]
+
+
+def unwritten_sites() -> list[str]:
+    return [line for line in unwritten() if FR.SITE in line]
 
 
 def claimed() -> set[str]:
     return {place for e in FR.ENTRIES for place in e.printed_at}
 
 
+_CALL = re.compile(r"\bFigure\(")
+
+
+def _first_argument(text: str, start: int) -> str:
+    """The text of a call's first argument, from just after its opening bracket, its spaces
+    closed up."""
+    depth, quote, out = 1, None, []
+    i = start
+    while i < len(text):
+        c = text[i]
+        if quote:
+            out.append(c)
+            if c == "\\" and i + 1 < len(text):
+                out.append(text[i + 1])
+                i += 1
+            elif c == quote:
+                quote = None
+        elif c in "\"'":
+            quote = c
+            out.append(c)
+        elif c in "([{":
+            depth += 1
+            out.append(c)
+        elif c in ")]}":
+            depth -= 1
+            if depth == 0:
+                break
+            out.append(c)
+        elif c == "," and depth == 1:
+            break
+        else:
+            out.append(c)
+        i += 1
+    return " ".join("".join(out).split())
+
+
+def _arguments(text: str) -> list[str]:
+    return [_first_argument(text, m.end()) for m in _CALL.finditer(text)]
+
+
+def _site(path: Path, argument: str) -> str:
+    return f"{path.relative_to(ROOT).as_posix()}{FR.SITE}{argument}"
+
+
+def figure_sites() -> set[str]:
+    """Every ``Figure(...)`` written under services/, in a template or in Python."""
+    found = set()
+    for path in sorted(SERVICES.rglob("*.html")):
+        found |= {_site(path, a) for a in _arguments(path.read_text(encoding="utf-8"))}
+    for path in sorted(SERVICES.rglob("*.py")):
+        text = path.read_text(encoding="utf-8")
+        for node in ast.walk(ast.parse(text)):
+            if (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Name)
+                and node.func.id == "Figure"
+                and node.args
+            ):
+                shown = " ".join((ast.get_source_segment(text, node.args[0]) or "?").split())
+                found.add(_site(path, shown))
+    return found
+
+
+def places_of_sites() -> dict[str, set[str]]:
+    """A site inside a printed place, to the places it is inside."""
+    out: dict[str, set[str]] = {}
+    for place in printed_places():
+        template, _, expression = place.partition(": ")
+        for a in _arguments(expression):
+            out.setdefault(_site(TEMPLATES / template, a), set()).add(place)
+    return out
+
+
+def loose_sites() -> set[str]:
+    """The sites no printed place holds: held by ``sites`` and the list, not by ``printed_at``."""
+    return figure_sites() - set(places_of_sites())
+
+
 # ---------- Gate 1: every printed figure has an entry ----------
 
 
 def test_every_place_a_figure_is_printed_has_an_entry_or_is_listed_as_unwritten():
-    missing = sorted(printed_places() - claimed() - set(unwritten()))
+    missing = sorted(printed_places() - claimed() - set(unwritten_places()))
     assert not missing, "a figure printed with no entry:\n" + "\n".join(missing)
 
 
@@ -108,14 +205,59 @@ def test_every_place_an_entry_claims_is_printed():
 
 
 def test_the_unwritten_list_names_only_places_still_printed_and_unclaimed():
-    listed = unwritten()
-    assert len(listed) == len(set(listed)), "a place is listed twice"
+    listed = unwritten_places()
+    assert len(unwritten()) == len(set(unwritten())), "a place or site is listed twice"
     assert not set(listed) & claimed(), "a place with an entry is still listed as unwritten"
     assert not set(listed) - printed_places(), "a listed place is no longer printed: delete it"
 
 
 def test_the_unwritten_list_only_shrinks():
     assert len(unwritten()) <= UNWRITTEN_AT_MOST
+
+
+# ---------- Gate 1: every Figure(...) outside a place has an entry ----------
+
+
+def test_every_site_outside_a_place_has_an_entry_or_is_listed_as_unwritten():
+    missing = sorted(
+        s for s in loose_sites() if not FR.keys_for(s) and s not in set(unwritten_sites())
+    )
+    assert not missing, (
+        "a Figure(...) with no entry: give an entry its site (with its definition and "
+        "producer) or, for a figure already printed, nothing; a new one may not be listed:\n"
+        + "\n".join(missing)
+    )
+
+
+def test_the_unwritten_list_names_only_sites_still_written_and_unclaimed():
+    loose = loose_sites()
+    stale = sorted(s for s in unwritten_sites() if s not in loose or FR.keys_for(s))
+    assert not stale, "take these off the unwritten list (claimed, inside a place, or gone):\n" + (
+        "\n".join(stale)
+    )
+
+
+def test_every_site_an_entry_names_is_written_somewhere():
+    found = figure_sites()
+    for e in FR.ENTRIES:
+        for pattern in e.sites:
+            assert FR.matching(pattern, found), f"{e.key}: nothing writes {pattern}"
+
+
+def test_a_site_belongs_to_at_most_one_entry():
+    for site in figure_sites():
+        keys = FR.keys_for(site)
+        assert len(keys) <= 1, f"{site} is claimed by {keys}"
+
+
+def test_a_site_an_entry_names_on_a_page_is_in_a_place_the_entry_claims():
+    # The two fields say one thing: where ``sites`` finds the figure inside a printed place,
+    # ``printed_at`` claims that place for the same entry.
+    held = places_of_sites()
+    for e in FR.ENTRIES:
+        for pattern in e.sites:
+            for site in FR.matching(pattern, held):
+                assert held[site] & set(e.printed_at), (e.key, site, sorted(held[site]))
 
 
 def _home_labels() -> set[str]:
@@ -149,6 +291,24 @@ def test_each_entry_names_its_figure_formula_rows_unit_and_rounding():
         assert e.rows in (FR.EVERY_CLOSED_TRADE, FR.SAME_DAY_ONLY), e.key
         assert e.unit in FR.UNITS, e.key
         assert e.rounding in FR.ROUNDINGS.values(), e.key
+
+
+def _sections() -> set[str]:
+    return set(re.findall(r"^## (\d+)\.", DEFINITIONS.read_text(encoding="utf-8"), re.M))
+
+
+def test_each_entry_names_its_definition_producer_and_sites():
+    sections = _sections()
+    for e in FR.ENTRIES:
+        assert e.definition in sections, (
+            f"{e.key}: definitions_v1.md has no section {e.definition!r}"
+        )
+        module, _, name = e.producer.rpartition(".")
+        assert module.startswith("services."), f"{e.key}: {e.producer!r} is not a dotted path"
+        fn = getattr(importlib.import_module(module), name, None)
+        assert inspect.isfunction(fn), f"{e.key}: {e.producer} is not a function"
+        # A figure printed only in Home's tiles is found by its label (above), not a site.
+        assert e.sites or e.tiles, f"{e.key} names no site"
 
 
 def test_money_figures_count_every_closed_trade_and_behaviour_figures_same_day_trades_only():
