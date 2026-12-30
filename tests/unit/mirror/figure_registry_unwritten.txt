@@ -107,7 +107,7 @@ account.html: Figure(change.rows_size, "rows")|count
 account.html: Figure(imp.rows_in, "rows")|count
 account.html: Figure(imp.trips_reconstructed, unit_noun())|count
 account/_hero.html: Figure(r.days, "trading days")|count
-account/_hero.html: Figure(r.trades, unit_noun())|count
+account/_hero.html: Figure(r.trades, r.unit.many)|count
 admin.html: Figure(h.count, "times")|count
 admin.html: Figure(n, "times")|count
 admin.html: admin_views.count|count
@@ -181,6 +181,7 @@ home/_found.html: Figure(f.m, "pages")|count
 home/_found.html: Figure(f.months, "months")|count
 home/_found.html: Figure(f.n, "things")|count
 home/_found.html: Figure(q.count, unit_noun())|count
+home/_numbers.html: Figure(untimed, "contract-days")|count
 home/_process.html: Figure(side.trades, unit_noun())|count
 home/_process.html: Figure(side.value, "months")|count
 home/_process.html: Figure(side.value, "percent")|out_of_a_hundred
@@ -191,6 +192,7 @@ home/_recently.html: Figure(L.net, "rupees")|rupees
 home/_recently.html: Figure(L.rate[0], "percent")|out_of_a_hundred
 home/_recently.html: Figure(L.rate[1], "percent")|out_of_a_hundred
 home/_recently.html: Figure(L.trades, unit_noun())|count
+home/_recently.html: Figure(untimed, "contract-days")|count
 home/_weekday.html: Figure(r.net, "rupees")|rupees
 home/_weekday.html: Figure(r.trades, unit_noun())|count
 home/_working.html: Figure(c.net, "rupees")|rupees

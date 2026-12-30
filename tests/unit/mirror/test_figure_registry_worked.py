@@ -128,13 +128,15 @@ def test_charges_on_the_charges_page():
 
 
 def test_charges_on_homes_money_line():
-    # Sum($charges, 0) = 221.50, rounded once, half away from zero: ₹222; beside the Net P&L
-    # as printed, +₹279: "Charges took ₹222 of your +₹279 result".
+    # The charges page's rule (1490: one place): Sum($gross, 0) = 500.00, rounded 500; Sum($net,
+    # 0) = 278.50, rounded half away from zero 279; 500 - 279 = ₹221, the charges page's ₹221
+    # (above). Rounding Sum($charges, 0) = 221.50 alone would print ₹222, a rupee off the page.
+    # Beside the Net P&L as printed, +₹279: "Charges took ₹221 of your +₹279 result".
     trips, entries = _record_r()
     e = ENTRY["money-line-charges"]
-    assert FR.work(e.formula, _rows(trips)) == D("221.50")
+    assert FR.work(e.formula, _rows(trips)) == D(221)
     line = HN.money_line(trips, W.build(entries, trips))
-    assert formatting.rupees(line["charges"], signed=False) == "₹222"
+    assert formatting.rupees(line["charges"], signed=False) == "₹221"
     assert formatting.rupees(line["net"]) == "+₹279"
 
 
@@ -404,8 +406,10 @@ def test_bigger_winner_by_is_the_difference_of_the_two_printed_figures():
 #   h1 (02 Mar 09:10), r1, r2, r3, r4, r5, r6.
 #   Total trades: 7. Trading days, the days they were opened on: 01, 02, 03 and 05 Mar: 4.
 #   Volume: 7 option trades of 1 lot each: 7 lots.
-#   Gross P&L: Net P&L as printed, +₹279 (278.50 half away from zero), and the charges as
-#     printed, 221.50 to ₹222: 279 + 222 = +₹501. Charges: -221.50, half away from zero: -₹222.
+#   Gross P&L and Charges take the charges page's rule: Before charges 500.00, printed 500;
+#     After charges 278.50, printed +₹279 (half away from zero); the charges 500 - 279 = 221.
+#     Gross P&L: Net P&L as printed plus the charges, 279 + 221 = +₹500, the page's Before
+#     charges. Charges: 279 - 500 = -₹221. (Rounding 221.50 alone would give -₹222 and +₹501.)
 #   Best trade: r1, +₹560. Worst trade: r4, -₹436.
 #   Biggest drop: the running result, each trade as printed: 275, 835, 555, 655, 219, 280, 280.
 #     The high is 835 (after r1); the lowest after it is 219 (after r4): 835 - 219 = 616, -₹616.
@@ -461,8 +465,8 @@ def test_homes_counts(key, label, exact, printed):
 @pytest.mark.parametrize(
     ("key", "label", "exact", "printed"),
     [
-        ("gross-pnl", "Gross P&L", D(501), "+₹501"),
-        ("charges-tile", "Charges", D("-221.50"), "−₹222"),
+        ("gross-pnl", "Gross P&L", D(500), "+₹500"),
+        ("charges-tile", "Charges", D(-221), "−₹221"),
         ("best-trade", "Best trade", D(560), "+₹560"),
         ("worst-trade", "Worst trade", D(-436), "−₹436"),
         ("biggest-drop", "Biggest drop", D(-616), "−₹616"),

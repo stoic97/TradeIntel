@@ -896,7 +896,8 @@ VIEW_FIELDS: dict[str, frozenset[str]] = {
     "process:sizing": _0,
     "process:size-after": _T,
     "process:drawdown": _0,
-    "process:day-control": _0,
+    "process:day-control": _T,  # "down … at some point" is the order of trades within a day
+    "process:usual-losing-day": _0,  # each losing day's total: no time needed
     "process:consistency": _0,
     "process:execution": _T,  # kept points need the hold (45 minutes or more)
     "process:market": _0,

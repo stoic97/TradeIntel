@@ -25,7 +25,7 @@ from statistics import median
 
 from markupsafe import Markup
 
-from services.production.api import formatting
+from services.production.api import charges_view, formatting
 from services.production.api import how_you_got_here as how
 from services.production.api import scope_map as SM
 from services.production.ctr.adapters import units
@@ -108,8 +108,10 @@ def _drop(trips, nets) -> dict | None:
 
 
 def charges_of(wf) -> Decimal:
-    """The charges stored with his trades, rounded once as a rupee figure is printed."""
-    return Decimal(formatting.whole(wf.charges)) if wf.included else Decimal(0)
+    """The charges stored with his trades as the charges page prints them (``charges_view.ends``:
+    Before and After charges each rounded once, the charges their difference), so every page that
+    prints Before charges and the charges prints the same two."""
+    return charges_view.ends(wf)[1] if wf.included else Decimal(0)
 
 
 def strip(wf, gross: Decimal, charges: Decimal, net: Decimal) -> dict | None:
@@ -144,10 +146,15 @@ def money_line(trips, wf) -> dict | None:
     return strip(wf, net + charges, charges, net)
 
 
-def numbers(trips, nets, wf, gross_only: bool) -> dict:
-    """The two columns and the strip; the template computes nothing."""
+def numbers(trips, nets, wf, gross_only: bool, timed=None) -> dict:
+    """The two columns and the strip; the template computes nothing.
+
+    Net P&L, Gross P&L, Charges and the strip read every closed trade (``everything``); the
+    other tiles read ``timed``, the trades with times, where a record has day-level lines too."""
+    everything = trips
+    trips = everything if timed is None else timed
     # His whole-period result cut once, Home's Net P&L KPI: Gross is it plus the charges cut once.
-    net = Decimal(formatting.whole(mx.period_result(t.net for t in trips)))
+    net = Decimal(formatting.whole(mx.period_result(t.net for t in everything)))
     charged = bool(wf.included)
     charges = charges_of(wf)
     gross = net + charges
@@ -172,7 +179,7 @@ def numbers(trips, nets, wf, gross_only: bool) -> dict:
     median_hold = int(median(t.holding_seconds for t in trips)) if trips else None
     run = mx.longest_losing_run(same)
     drop = _drop(trips, nets)
-    uncharged = len(trips) - len(wf.included) if charged else 0
+    uncharged = len(everything) - len(wf.included) if charged else 0
     days = len({t.trading_day for t in trips})
     general = [
         _tile("Total trades", Fig(len(trips), "count"), trades_href()),
@@ -255,7 +262,8 @@ def numbers(trips, nets, wf, gross_only: bool) -> dict:
             sub="entry to exit, median",
         ),
         _tile(
-            # Worked from the exact result, so the filter rounds it once.
+            # Worked from the exact result of the trades it reads (the timed ones, on a mixed
+            # record), so the filter rounds it once.
             "Per trade",
             Fig(mx.period_result(t.net for t in trips) / len(trips), "rupees"),
             trades_href(),
@@ -293,7 +301,7 @@ def monthly_points(trips, nets, wf, entries) -> dict[str, list[Decimal]]:
     kept = set(wf.included)
     fees: dict[str, Decimal] = defaultdict(Decimal)
     for e in entries:
-        if e.trip_id in kept:
+        if e.trip_id in kept and e.trip_id in month_of:
             fees[month_of[e.trip_id]] += e.total
     running, paid = Decimal(0), Decimal(0)
     net_pts: list[Decimal] = []
@@ -348,10 +356,14 @@ def mini_spark(points: list[Decimal], tone: str | None = None, w: float = 60, h:
 TONES = {"Batting average": "plain", "Charges": "loss"}
 
 
-def context(trips, nets, wf, entries, gross_only: bool) -> dict:
-    """Know your numbers, with each tile's sparkline where it has 3 months or more."""
-    nums = numbers(trips, nets, wf, gross_only)
+def context(trips, nets, wf, entries, gross_only: bool, timed=None) -> dict:
+    """Know your numbers, with each tile's sparkline where it has 3 months or more. Net P&L and
+    Charges draw every closed trade's months; Batting average and Per trade the timed trades'."""
+    nums = numbers(trips, nets, wf, gross_only, timed)
     points = monthly_points(trips, nets, wf, entries)
+    if timed is not None and len(timed) < len(trips):
+        per_trade = monthly_points(timed, nets, wf, entries)
+        points |= {k: per_trade[k] for k in ("Batting average", "Per trade")}
     for tile in nums["general"] + nums["performance"]:
         if tile["label"] in points:
             tile["spark"] = mini_spark(points[tile["label"]], TONES.get(tile["label"]))

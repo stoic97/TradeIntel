@@ -67,10 +67,6 @@ def _charges(trips: list[mx.Trip]) -> str:
     return str(before - after)
 
 
-def _charges_added(trips: list[mx.Trip]) -> str:
-    return _rupees(sum((_gross(t) - t.net for t in trips), Decimal(0)))
-
-
 def _win_rate(trips: list[mx.Trip]) -> str | None:
     """As Home's Batting average prints it (home_progress.kpis)."""
     k = HP.kpis(trips)
@@ -83,7 +79,7 @@ PRINTED: dict[str, Callable[[list[mx.Trip]], str | None]] = {
     "net-pnl": _net,
     "before-charges": _before,
     "charges": _charges,
-    "money-line-charges": _charges_added,
+    "money-line-charges": _charges,  # Home's line prints the charges page's figure
     "win-rate": _win_rate,
 }
 """The figures with a "Check it yourself" file, each as its pages print it from the whole

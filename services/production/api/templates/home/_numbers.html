@@ -35,6 +35,9 @@
   {#- The section's one opener: the header's and the tiles' ⓘ words moved in, word for word. #}
   {%- set infos = (nums.general + nums.performance)|selectattr("info")|list %}
   {%- call fx(cls="fx--corner") %}{{ printed(["home/_numbers.html"], home=true, skip=[] if nums.strip else ["money-line-charges"]) }}{% if nums.same_day_basis %}<p class="body-small">Batting average, average win and loss, win/loss ratio and longest losing run count same-day trades only</p>{% endif %}{% for t in infos %}<div class="fx__fig"><p class="fx__name">{{ t.label }}</p><p class="fx__note">{{ t.info }}</p></div>{% endfor %}{% endcall %}<a class="link link--back" href="/numbers">All your numbers</a></div>
+  {%- if untimed is defined and untimed %}
+  <p class="hs-id-note hn-untimed"><span class="num">{{ Figure(untimed, "contract-days")|count }}</span> {{ untimed_words }}</p>
+  {%- endif %}
   <div class="hs-panels">
     <div class="hs-panel">
       <h3 class="label hs-panel__title">General</h3>

@@ -331,12 +331,16 @@ def test_charges_in_all_before_less_after_each_printed_is_the_charges_pages_figu
     assert header["Scope printed"] == "111"
 
 
-def test_homes_calculated_charges_added_up_are_its_charges_line(client):
+def test_homes_charges_line_is_the_charges_pages_figure(client):
     page = get(sent(client, RECORD_M), "/")
     header, rows = download(client, "money-line-charges")
-    exact = sum((D(r["charges"]) for r in rows), D(0))
-    assert exact == D("110.709472")  # by hand, above
-    assert half_away(exact) == 111
+    # Home's line prints the charges page's figure: Before and After charges each rounded once,
+    # half away from zero, and the charges their difference. By hand, above: -400.00 rounds to
+    # -400 and -510.709472 to -511, so -400 - (-511) = 111.
+    before = sum((D(r["gross"]) for r in rows), D(0))
+    after = sum((D(r["net"]) for r in rows), D(0))
+    assert (before, after) == (D("-400.00"), D("-510.709472"))
+    assert half_away(before) - half_away(after) == 111
     assert "Charges (calculated, not from your broker): ₹111." in said(page)
     assert header["Scope printed"] == "111"
 
