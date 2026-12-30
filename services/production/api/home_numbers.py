@@ -21,6 +21,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 from dataclasses import replace as dc_replace
 from decimal import ROUND_HALF_UP, Decimal
+from statistics import median
 
 from markupsafe import Markup
 
@@ -174,8 +175,8 @@ def numbers(trips, nets, wf, gross_only: bool, timed=None) -> dict:
     won = sum((t.net for t in trips if t.is_win), Decimal(0))
     lost = -sum((t.net for t in trips if t.is_loss), Decimal(0))
     pf = (won / lost).quantize(HUNDREDTH, ROUND_HALF_UP) if lost else None
-    holds = sorted(t.holding_seconds for t in trips)
-    median_hold = holds[(len(holds) - 1) // 2] if holds else None
+    # The median, as every median hold is worked (mx.holding_time): whole seconds, cut.
+    median_hold = int(median(t.holding_seconds for t in trips)) if trips else None
     run = mx.longest_losing_run(same)
     drop = _drop(trips, nets)
     uncharged = len(everything) - len(wf.included) if charged else 0

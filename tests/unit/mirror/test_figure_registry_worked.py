@@ -18,6 +18,7 @@ from services.production.api import formatting
 from services.production.api import home_groups as HG
 from services.production.api import home_numbers as HN
 from services.production.api import home_progress as HP
+from services.production.api import home_recent as HR
 from services.production.api import numbers as N
 from services.production.api import scope_facts as SF
 from services.production.api import scope_map as SM
@@ -308,9 +309,12 @@ def test_average_winner_needed():
 
 
 def test_bigger_winner_by():
+    # The difference of the two figures printed beside it: ₹107 needed less ₹100 his = +₹7.
+    # (Worked exact, 107.441 - 100.25 = 7.191 also rounds to 7: record Q2 below is where they
+    # part.)
     trips, row = _math_row()
     e = ENTRY["winner-gap"]
-    assert FR.work(e.formula, _same_rows(trips)) == D("1826.50") / 17 - D("100.25")
+    assert FR.work(e.formula, _same_rows(trips)) == D(7)
     assert formatting.rupees(row.winner_gap) == "+₹7"
 
 
@@ -366,9 +370,12 @@ def test_every_entry_is_worked_here():
         "net-pnl", "before-charges", "charges", "money-line-charges", "per-trade",
         "day-trades-group", "win-rate", "break-even", "winner-needed", "winner-gap",
         "more-winners", "average-winner", "average-loser", "median-winner", "median-loser",
-        "median-hold-winners", "median-hold-losers", "winners", "losers", "level-trades",
-        "held-past-day-trades", "held-past-day-net", "same-day-trades", "same-day-net",
-        "cost-drag",
+        "median-hold-winners", "median-hold-losers",
+        "total-trades", "volume", "trading-days", "gross-pnl", "charges-tile", "best-trade",
+        "worst-trade", "biggest-drop", "win-loss-ratio", "average-loss", "profit-factor",
+        "in-out-average", "longest-losing-run", "recent-per-trade",
+        "winners", "losers", "level-trades", "held-past-day-trades", "held-past-day-net",
+        "same-day-trades", "same-day-net", "cost-drag",
     }  # fmt: skip
     assert set(ENTRY) == worked
 
@@ -378,3 +385,264 @@ def test_a_held_position_moves_none_of_the_section_8_figures():
     trips, row = _math_row()
     assert row.wins == 17 and row.losses == 13 and row.scratches == 1
     assert not mx.same_day_trips([t for t in trips if t.trip_id == "h0"])
+
+
+# ---------- Rates: rounded once, from the exact rate ----------
+# Record Q1, same-day trades: 11 winners of +100.00 and 20 losers of -129.70, 31 decided.
+#   You win: 11 / 31 = 0.354838... x 100 = 35.48, the whole number half away from zero: 35.
+#     (To one decimal first, 35.5, then whole: 36. Rounded twice.)
+#   Break even at: 129.70 / (100.00 + 129.70) = 129.70 / 229.70 = 0.564649... x 100 = 56.46,
+#     the whole number: 56. (To one decimal first, 56.5, then whole: 57.)
+def _record_q(winner: str, loser: str):
+    trips = [trip(f"w{i}", f"2026-01-{i + 1:02d}", "09:20", "09:30", winner) for i in range(11)]
+    trips += [trip(f"l{i}", f"2026-02-{i + 1:02d}", "09:20", "09:35", loser) for i in range(20)]
+    return trips
+
+
+def _row_of(trips):
+    ctx = SF.record_context(trips, W.build([], trips))
+    (book,) = ctx["book_math"]
+    return book.whole
+
+
+def test_win_rate_rounds_once_from_the_exact_rate():
+    trips = _record_q("100.00", "-129.70")
+    assert FR.work(ENTRY["win-rate"].formula, _rows(trips)) == D(11) / D(31) * 100
+    row = _row_of(trips)
+    assert formatting.out_of_a_hundred_beside(row.win_percent, row.break_even_percent) == (
+        "35 of 100"
+    )
+    k = HP.kpis(trips)
+    assert formatting.out_of_a_hundred_beside(k["strike"], k["even"]) == "35 of 100"  # Home KPI
+    tiles = HN.numbers(trips, SM.trade_nets(trips), W.build([], trips), True)
+    bat = next(t for t in tiles["performance"] if t["label"] == "Batting average")
+    assert formatting.out_of_a_hundred_beside(bat["fig"].value, bat["fig"].beside) == "35 of 100"
+
+
+def test_break_even_rounds_once_from_the_exact_rate():
+    trips = _record_q("100.00", "-129.70")
+    want = D("129.70") / D("229.70") * 100
+    assert FR.work(ENTRY["break-even"].formula, _rows(trips)) == want
+    row = _row_of(trips)
+    assert formatting.out_of_a_hundred_beside(row.break_even_percent, row.win_percent) == (
+        "56 of 100"
+    )
+    assert formatting.out_of_a_hundred(row.break_even_percent) == "56 of 100"
+
+
+def test_a_rate_keeps_its_one_decimal_figure():
+    # Where a rate is written to one decimal (two rates beside each other that would print the
+    # same whole number), it is that decimal of the exact rate: 35.48 to 35.5, 56.46 to 56.5.
+    row = _row_of(_record_q("100.00", "-129.70"))
+    assert str(row.win_percent) == "35.5" and str(row.break_even_percent) == "56.5"
+
+
+# ---------- Or a bigger winner by: the difference of the two figures beside it ----------
+# Record Q2, same-day trades: 11 winners of +100.60 and 20 losers of -129.47.
+#   Average winner needed: 129.47 x 20 / 11 = 2,589.40 / 11 = 235.40: ₹235.
+#   His average winner: 100.60: ₹101.
+#   Bigger by: 235 - 101 = +₹134, so the sentence's three figures agree. (Worked on its own,
+#   235.40 - 100.60 = 134.80 would print +₹135.)
+def test_bigger_winner_by_is_the_difference_of_the_two_printed_figures():
+    trips = _record_q("100.60", "-129.47")
+    assert FR.work(ENTRY["winner-gap"].formula, _rows(trips)) == D(134)
+    row = _row_of(trips)
+    assert formatting.rupees(row.winner_needed, signed=False) == "₹235"
+    assert formatting.rupees(row.average_winner, signed=False) == "₹101"
+    assert formatting.rupees(row.winner_gap) == "+₹134"
+
+
+# ---------- Home's Know your numbers: the tiles of record R ----------
+# Record R (above), every closed trade, each as its day prints it (test_busiest_days):
+#   h1 +275, r1 +560, r2 -280, r3 +100, r4 -436, r5 +61, r6 0; in the order they closed:
+#   h1 (02 Mar 09:10), r1, r2, r3, r4, r5, r6.
+#   Total trades: 7. Trading days, the days they were opened on: 01, 02, 03 and 05 Mar: 4.
+#   Volume: 7 option trades of 1 lot each: 7 lots.
+#   Gross P&L and Charges take the charges page's rule: Before charges 500.00, printed 500;
+#     After charges 278.50, printed +₹279 (half away from zero); the charges 500 - 279 = 221.
+#     Gross P&L: Net P&L as printed plus the charges, 279 + 221 = +₹500, the page's Before
+#     charges. Charges: 279 - 500 = -₹221. (Rounding 221.50 alone would give -₹222 and +₹501.)
+#   Best trade: r1, +₹560. Worst trade: r4, -₹436.
+#   Biggest drop: the running result, each trade as printed: 275, 835, 555, 655, 219, 280, 280.
+#     The high is 835 (after r1); the lowest after it is 219 (after r4): 835 - 219 = 616, -₹616.
+#   Profit factor: won 274.50 + 559.75 + 100.00 + 60.25 = 994.50; lost 280.25 + 435.50 + 0.25 =
+#     716.00; 994.50 / 716.00 = 1.38896..., to two decimals half away from zero: 1.39.
+#   In/out average: holds 300, 600, 600, 900, 1,200, 1,200 and 69,000 s (h1, 19 h 10 min); the
+#     middle of 7 is the 4th: 900 s, "15 min".
+def _home_rows(trips, printed):
+    """The fields the Home tiles' formulas read, one row a trade, in the order they closed."""
+    seen_days: set[str] = set()
+    by_entry = sorted(trips, key=lambda t: (t.entry_ts, t.trip_id))
+    run, runs = 0, {}
+    for t in by_entry:
+        run = run + 1 if t.is_loss else 0
+        runs[t.trip_id] = run
+    out = []
+    for t, row in zip(
+        sorted(trips, key=lambda t: (t.exit_ts, t.trip_id)), _rows(trips, printed), strict=True
+    ):
+        lots = mx.in_lots(t)
+        row |= {
+            "in_lots": lots,
+            "lots": D(t.lots if lots else 0),
+            "units": D(t.units or 0),
+            "first_of_day": t.trading_day not in seen_days,
+            "loss_run": D(runs[t.trip_id]),
+        }
+        seen_days.add(t.trading_day)
+        out.append(row)
+    return out
+
+
+def _tile(trips, label, wf=None):
+    nums = HN.numbers(trips, SM.trade_nets(trips), wf or W.build([], trips), True)
+    return next(t for t in nums["general"] + nums["performance"] if t["label"] == label)
+
+
+@pytest.mark.parametrize(
+    ("key", "label", "exact", "printed"),
+    [
+        ("total-trades", "Total trades", D(7), "7"),
+        ("trading-days", "Trading days", D(4), "4"),
+        ("volume", "Volume", D(7), "7"),
+    ],
+)
+def test_homes_counts(key, label, exact, printed):
+    trips, entries = _record_r()
+    rows = _home_rows(trips, SM.trade_nets(trips))
+    assert FR.work(ENTRY[key].formula, rows) == exact
+    assert formatting.count(_tile(trips, label, W.build(entries, trips))["fig"].value) == printed
+
+
+@pytest.mark.parametrize(
+    ("key", "label", "exact", "printed"),
+    [
+        ("gross-pnl", "Gross P&L", D(500), "+₹500"),
+        ("charges-tile", "Charges", D(-221), "−₹221"),
+        ("best-trade", "Best trade", D(560), "+₹560"),
+        ("worst-trade", "Worst trade", D(-436), "−₹436"),
+        ("biggest-drop", "Biggest drop", D(-616), "−₹616"),
+    ],
+)
+def test_homes_money_tiles(key, label, exact, printed):
+    trips, entries = _record_r()
+    rows = _home_rows(trips, SM.trade_nets(trips))
+    assert FR.work(ENTRY[key].formula, rows) == exact
+    assert formatting.rupees(_tile(trips, label, W.build(entries, trips))["fig"].value) == printed
+
+
+def test_profit_factor():
+    trips, entries = _record_r()
+    rows = _home_rows(trips, SM.trade_nets(trips))
+    assert FR.work(ENTRY["profit-factor"].formula, rows) == D("994.50") / D("716.00")
+    assert str(_tile(trips, "Profit factor", W.build(entries, trips))["fig"].value) == "1.39"
+
+
+# In/out average is the median, as every other median hold is worked: the middle of the holds,
+# or half way between the middle two. Record I: two trades held 600 s and 1,260 s; the middle is
+# (600 + 1,260) / 2 = 930 s, 15.5 minutes, written in whole minutes cut toward zero: "15 min".
+# (The lower of the middle two, 600 s, would read "10 min".)
+@pytest.mark.parametrize(
+    ("trips", "exact", "printed"),
+    [
+        (None, D(900), "15 min"),
+        (
+            [
+                trip("i1", "2026-03-02", "09:20", "09:30", "50"),
+                trip("i2", "2026-03-03", "09:20", "09:41", "-20"),
+            ],
+            D(930),
+            "15 min",
+        ),
+    ],
+    ids=["R", "I"],
+)
+def test_in_out_average(trips, exact, printed):
+    trips = trips or _record_r()[0]
+    rows = _home_rows(trips, SM.trade_nets(trips))
+    assert FR.work(ENTRY["in-out-average"].formula, rows) == exact
+    assert formatting.hold(_tile(trips, "In/out average")["fig"].value) == printed
+
+
+# ---------- Home's same-day tiles: record K ----------
+#            opened            closed            net
+#   k1  02 Mar 09:20     02 Mar 09:30     +300.40
+#   k2  02 Mar 10:00     02 Mar 10:20     -120.30
+#   k3  02 Mar 11:00     02 Mar 11:10      -80.20
+#   hk  02 Mar 14:00     03 Mar 09:15     -500.00   held past the day: in none of these
+#   k4  03 Mar 09:20     03 Mar 09:50      -50.10
+#   k5  03 Mar 10:00     03 Mar 10:05     +150.60
+# Same-day winners k1, k5: (300.40 + 150.60) / 2 = 451.00 / 2 = 225.50.
+# Same-day losers k2, k3, k4: (120.30 + 80.20 + 50.10) / 3 = 250.60 / 3 = 83.5333...
+#   Win/loss ratio: 225.50 / 83.5333 = 676.50 / 250.60 = 2.69952..., to one decimal half away
+#     from zero: 2.7. (With hk: 225.50 / (750.60 / 4) = 1.20.)
+#   Average loss: -83.5333..., half away from zero: -₹84.
+#   Longest losing run, in the order they were opened: k1 W, k2 L, k3 L, k4 L, k5 W: 3. (With hk,
+#     opened between k3 and k4: k2 k3 hk k4, 4.)
+def _record_k():
+    trips = [
+        trip("k1", "2026-03-02", "09:20", "09:30", "300.40"),
+        trip("k2", "2026-03-02", "10:00", "10:20", "-120.30"),
+        trip("k3", "2026-03-02", "11:00", "11:10", "-80.20"),
+        trip("k4", "2026-03-03", "09:20", "09:50", "-50.10"),
+        trip("k5", "2026-03-03", "10:00", "10:05", "150.60"),
+    ]
+    return [*trips, _held("hk", "2026-03-02", "14:00", "2026-03-03", "09:15", "-500.00")]
+
+
+def _same_home_rows(trips):
+    same = [t for t in trips if t.closed_same_day]
+    return _home_rows(same, SM.trade_nets(same))
+
+
+def test_win_loss_ratio():
+    trips = _record_k()
+    assert FR.work(ENTRY["win-loss-ratio"].formula, _same_home_rows(trips)) == D("225.50") / (
+        D("250.60") / 3
+    )
+    assert str(_tile(trips, "Win/loss ratio")["fig"].value) == "2.7"
+
+
+def test_average_loss():
+    trips = _record_k()
+    assert FR.work(ENTRY["average-loss"].formula, _same_home_rows(trips)) == D("-250.60") / 3
+    assert formatting.rupees(_tile(trips, "Average loss")["fig"].value) == "−₹84"
+
+
+def test_longest_losing_run():
+    trips = _record_k()
+    assert FR.work(ENTRY["longest-losing-run"].formula, _same_home_rows(trips)) == D(3)
+    assert formatting.count(_tile(trips, "Longest losing run")["fig"].value) == "3"
+
+
+# ---------- Home's last 30 trading days: Per trade, rounded once ----------
+# Record P: 31 days, 1 to 31 Jan, each with two same-day trades of +0.30.
+#   Each day prints its trades as the steps of its running result: 0.30 to ₹0, 0.60 to ₹1, so
+#   the two trades print 0 and +1.
+#   The last 30 days (2 to 31 Jan): 60 trades, 60 x 0.30 = 18.00 exact; 18.00 / 60 = 0.30: ₹0.
+#   All time: 62 trades, 18.60 / 62 = 0.30: ₹0.
+#   (From the printed trades it was 30 / 60 = 0.50 and 31 / 62 = 0.50, each then rounded again
+#   to +₹1: rounded twice.)
+def _record_p():
+    out = []
+    for i in range(31):
+        day = f"2026-01-{i + 1:02d}"
+        out += [
+            trip(f"p{i}a", day, "09:20", "09:30", "0.30"),
+            trip(f"p{i}b", day, "10:00", "10:10", "0.30"),
+        ]
+    return out
+
+
+@pytest.mark.parametrize(("first", "exact"), [("2026-01-02", D("0.30")), ("2026-01-01", D("0.30"))])
+def test_recent_per_trade(first, exact):
+    trips = _record_p()
+    rows = [
+        dict(row, in_days=t.trading_day >= first)
+        for t, row in zip(
+            sorted(trips, key=lambda t: (t.exit_ts, t.trip_id)), _rows(trips), strict=True
+        )
+    ]
+    assert FR.work(ENTRY["recent-per-trade"].formula, rows) == exact
+    lately = HR.lately(trips, SM.trade_nets(trips))
+    assert [formatting.rupees(v) for v in lately["per"][:2]] == ["₹0", "₹0"]

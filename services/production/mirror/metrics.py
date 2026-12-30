@@ -248,6 +248,30 @@ class TwoStraightLosses:
     outside_mean: Decimal | None = None
 
 
+class Rate(Decimal):
+    """A rate per 100, to one decimal (PRD Appendix A), that keeps the exact rate it was worked
+    from. It reads, compares and adds as its one-decimal figure; a page that writes it as a whole
+    number rounds ``exact`` once (``formatting.out_of_a_hundred``), never the one-decimal figure
+    again: 35.48 is 35.5 to one decimal and 35 whole, not 36."""
+
+    exact: Decimal
+
+    def __new__(cls, exact: Decimal | str) -> Rate:
+        exact = Decimal(exact)
+        rate = super().__new__(cls, _trim(_round(exact, "0.1")))
+        rate.exact = exact
+        return rate
+
+    def __reduce__(self) -> tuple[type[Rate], tuple[str]]:
+        return (Rate, (str(self.exact),))
+
+    def __copy__(self) -> Rate:
+        return self
+
+    def __deepcopy__(self, memo: object) -> Rate:
+        return self
+
+
 @dataclass(frozen=True)
 class BreakEven:
     """The win rate at which these average winners and losers would net to nothing."""
@@ -1057,7 +1081,7 @@ def strike_rate(trips: list[Trip]) -> StrikeRate:
         wins=wins,
         losses=losses,
         scratches=scratches,
-        rate_percent=_trim(_round(Decimal(wins) / Decimal(wins + losses) * 100, "0.1")),
+        rate_percent=Rate(Decimal(wins) / Decimal(wins + losses) * 100),
         state=s.ResultState.COUNTED_FACT,
     )
 
@@ -1073,7 +1097,7 @@ def break_even(trips: list[Trip]) -> BreakEven:
         return BreakEven(None, None, None)
     winner = sum(wins, Decimal(0)) / len(wins)
     loser = sum(losses, Decimal(0)) / len(losses)
-    return BreakEven(winner, loser, _trim(_round(loser / (winner + loser) * 100, "0.1")))
+    return BreakEven(winner, loser, Rate(loser / (winner + loser) * 100))
 
 
 def average_lots(trips: list[Trip]) -> AverageLots:
@@ -1852,7 +1876,9 @@ def math_row(label: str, trips: list[Trip]) -> MathRow:
         break_even_percent=be.percent,
         more_winners=_more_winners(wins, losses, be) if balanced else None,
         winner_needed=needed,
-        winner_gap=cast(Decimal, needed) - winner if balanced else None,
+        # The difference of the two figures printed beside it, each rounded once, so the
+        # sentence's three figures agree.
+        winner_gap=_round(cast(Decimal, needed), "1") - _round(winner, "1") if balanced else None,
     )
 
 

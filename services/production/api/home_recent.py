@@ -5,8 +5,9 @@ fixed priority from sentences that hold, with a timeline of its trades by the ti
 and his own note for the day when he wrote one. Your last 30 trading days puts four figures beside
 the same four over all time. No advice: what he did, never what he should do.
 
-Every rupee figure is read through ``scope_map.printed_sum`` (each trade's one printed figure,
-added up), so the session's result is its day page's total to the rupee. The words are the ones
+Every rupee total is read through ``scope_map.printed_sum`` (each trade's one printed figure,
+added up), so the session's result is its day page's total to the rupee. Per trade is an
+average, not a total: the exact result over the trades, rounded once. The words are the ones
 signed for this row (D9); nothing here is worded anywhere else.
 """
 
@@ -224,7 +225,8 @@ def lately(trips, nets) -> dict | None:
         return mx.strike_rate(ts).rate_percent if mx.rate_has_enough(ts) else None
 
     def per(ts):
-        return formatting.nearest_rupee(SM.printed_sum(ts, nets) / len(ts))
+        # The exact result over the trades, rounded once: never the printed sum rounded again.
+        return formatting.nearest_rupee(mx.period_result(t.net for t in ts) / len(ts))
 
     r_now, r_all = rate(recent), rate(same)
     p_now, p_all = per(recent), per(same)

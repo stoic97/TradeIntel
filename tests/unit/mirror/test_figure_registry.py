@@ -41,30 +41,13 @@ UNWRITTEN = Path(__file__).with_name("figure_registry_unwritten.txt")
 SERVICES = ROOT / "services"
 DEFINITIONS = ROOT / "docs/product/definitions_v1.md"
 
-UNWRITTEN_AT_MOST = 910
+UNWRITTEN_AT_MOST = 905
 """The places and sites still without an entry. It only ever comes down: an entry that claims one
 takes its line out of the file, and this number down with it. (722 places, plus the 210 sites of
-TICKET-1443's baseline that no place holds, less the 22 places the entries' sites now claim.)"""
+TICKET-1443's baseline that no place holds, less the 22 places the entries' sites claim, less the
+5 places Home's tiles and Recently claim here.)"""
 
-UNWRITTEN_TILES = frozenset(
-    {
-        "Total trades",
-        "Volume",
-        "Trading days",
-        # Gross P&L and Charges move to the charges page's rule (Before and After each rounded
-        # once, the charges their difference) when the change that makes them agree merges.
-        "Gross P&L",
-        "Charges",
-        "Best trade",
-        "Worst trade",
-        "Biggest drop",
-        "Win/loss ratio",
-        "Average loss",
-        "Profit factor",
-        "In/out average",
-        "Longest losing run",
-    }
-)
+UNWRITTEN_TILES: frozenset[str] = frozenset()
 """Home's tiles with no entry yet. It only ever shrinks."""
 
 FILTERS = (
@@ -312,8 +295,12 @@ def test_each_entry_names_its_definition_producer_and_sites():
 
 
 def test_money_figures_count_every_closed_trade_and_behaviour_figures_same_day_trades_only():
+    # A figure of the record itself (how many trades, days, lots, how long he held) counts every
+    # closed trade, as a money figure does.
     for e in FR.ENTRIES:
-        assert e.rows == (FR.EVERY_CLOSED_TRADE if e.kind == FR.MONEY else FR.SAME_DAY_ONLY), e.key
+        assert e.kind in (FR.MONEY, FR.BEHAVIOUR, FR.RECORD), e.key
+        want = FR.SAME_DAY_ONLY if e.kind == FR.BEHAVIOUR else FR.EVERY_CLOSED_TRADE
+        assert e.rows == want, e.key
 
 
 # ---------- Gate 2: qlib's operators, exactly as qlib names them ----------

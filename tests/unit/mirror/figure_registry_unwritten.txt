@@ -181,9 +181,6 @@ home/_found.html: Figure(f.m, "pages")|count
 home/_found.html: Figure(f.months, "months")|count
 home/_found.html: Figure(f.n, "things")|count
 home/_found.html: Figure(q.count, unit_noun())|count
-home/_numbers.html: Figure(f.value, "losses")|count
-home/_numbers.html: Figure(f.value, "seconds")|hold
-home/_numbers.html: Figure(f.value, f.noun or unit_noun())|count
 home/_numbers.html: Figure(untimed, "contract-days")|count
 home/_process.html: Figure(side.trades, unit_noun())|count
 home/_process.html: Figure(side.value, "months")|count
@@ -192,8 +189,6 @@ home/_process.html: Figure(side.value, "rupees")|rupees
 home/_recently.html: Figure(L.day[0], unit_noun())|count
 home/_recently.html: Figure(L.day[1], unit_noun())|count
 home/_recently.html: Figure(L.net, "rupees")|rupees
-home/_recently.html: Figure(L.per[0], "rupees")|rupees
-home/_recently.html: Figure(L.per[1], "rupees")|rupees
 home/_recently.html: Figure(L.rate[0], "percent")|out_of_a_hundred
 home/_recently.html: Figure(L.rate[1], "percent")|out_of_a_hundred
 home/_recently.html: Figure(L.trades, unit_noun())|count

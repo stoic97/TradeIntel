@@ -357,24 +357,38 @@ def price(value) -> str:
     return f"{indian_grouping(int(whole))}.{paise}"
 
 
+def _rate_exact(rate) -> Decimal:
+    """The exact rate a rate was worked from (``mx.Rate``), or the rate itself."""
+    exact = getattr(rate, "exact", None)
+    return exact if exact is not None else _exact(rate)
+
+
+def rate_whole(rate) -> int:
+    """A rate as a whole number, rounded once from its exact value, half away from zero: 35.48
+    is 35, though it is 35.5 to one decimal."""
+    return int(_rate_exact(rate).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+
+
 def out_of_a_hundred(rate) -> str:
-    """A rate as a count: 45.8 is "46 of 100". Rounded as a person says it, half up."""
-    return f"{Decimal(str(rate)).quantize(Decimal(1), rounding=ROUND_HALF_UP)} of 100"
+    """A rate as a count: 45.8 is "46 of 100". Rounded once, from the exact rate, half away
+    from zero (``rate_whole``)."""
+    return f"{rate_whole(rate)} of 100"
 
 
 def out_of_a_hundred_beside(rate, other) -> str:
     """A rate with the rate it is read against: a win rate and its break-even. Two that print
     the same whole number although they differ would read as equal, so that tie, decided by
-    what is printed, shows one decimal on both ("45.0 of 100", "45.3 of 100"). An exact tie
-    hides nothing and stays whole, as does everything else: written as out_of_a_hundred
-    writes it."""
+    what is printed, shows one decimal on both ("45.0 of 100", "45.3 of 100"), each rounded
+    once from its exact rate. Two the same to one decimal gain nothing from it and stay whole,
+    as does everything else: written as out_of_a_hundred writes it."""
     other = getattr(other, "value", other)
     if (
         other is not None
         and out_of_a_hundred(rate) == out_of_a_hundred(other)
         and Decimal(str(rate)) != Decimal(str(other))
     ):
-        return f"{Decimal(str(rate)).quantize(Decimal('0.1'), rounding=ROUND_HALF_UP)} of 100"
+        tenth = _rate_exact(rate).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
+        return f"{tenth} of 100"
     return out_of_a_hundred(rate)
 
 

@@ -702,7 +702,8 @@ def test_each_last_30_cell_opens_the_trades_list_over_its_range_and_heads_with_i
     assert len(shown) == L["trades"] == 60
     assert all(L["from"] <= t.trading_day <= L["to"] and t.closed_same_day for t in shown)
     assert sum(g["net"] for g in listing["groups"]) == L["net"] == 1500
-    assert formatting.nearest_rupee(L["net"] / len(shown)) == L["per"][0]
+    # Per trade is the exact result over the same trades, rounded once (whole rupees here).
+    assert formatting.nearest_rupee(sum(t.net for t in shown) / len(shown)) == L["per"][0]
     assert sum(t.is_win for t in shown) == 30
     assert L["rate"][0] == 50
     # drawn: all four cells open the same-day list
@@ -723,8 +724,9 @@ def test_each_last_30_cell_opens_the_trades_list_over_its_range_and_heads_with_i
 # Same-day trading days: D[0]..D[15], D[17]..D[31] = 31; the last 30 are D[1]..D[31] without D[16].
 #   batting average: last 30 15 of 30 = 50; all time 15 of 31 = 48.39 -> 48.4
 #   net, last 30: 15 x 51 - 15 x 20 = +465 over 30 trades (exact 456.75; each printed figure adds)
-#   per trade: last 30 465 / 30 = 15.5 -> +16 (half way, away from zero); all time
-#   (465 - 30) / 31 = 14.03 -> +14
+#   per trade, worked exact and rounded once, half away from zero: last 30, 15 x 50.75 -
+#   15 x 20.30 = 761.25 - 304.50 = 456.75, / 30 = 15.225 -> +15; all time, 456.75 - 30.40 =
+#   426.35, / 31 = 13.753 -> +14. (From the printed net, 465 / 30 = 15.5 rounded again to +16.)
 #   trades a day: 1 and 1
 # Counting h1 would make the range D[2]..D[31], W[1]..W[29] and h1: 14 x 51 - 15 x 20 - 633 =
 # -219 over 30 trades.
@@ -747,7 +749,7 @@ def test_a_held_position_inside_the_window_is_not_in_the_count_rupees_or_rates()
     assert (L["from"], L["to"]) == (D_[1], D_[31])
     assert (L["net"], L["trades"]) == (465, 30)
     assert L["rate"] == (50, D("48.4"), "up")
-    assert L["per"] == (16, 14, "up")
+    assert L["per"] == (15, 14, "up")
     assert L["day"] == (1, 1, None)
 
 

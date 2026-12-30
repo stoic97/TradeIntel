@@ -17,7 +17,7 @@ Decided here:
 
 from __future__ import annotations
 
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import Decimal
 from typing import Any
 
 from markupsafe import Markup, escape
@@ -35,8 +35,8 @@ LEFT, RIGHT, TOP, BOTTOM = 8, 34, 10, 22
 
 
 def _shown(rate) -> int:
-    """A rate as "N of 100" shows it: a whole number, rounded half up."""
-    return int(Decimal(str(rate)).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+    """A rate as "N of 100" shows it: a whole number, rounded once, from the exact rate."""
+    return formatting.rate_whole(rate)
 
 
 def _rate(value, beside) -> Markup:

@@ -120,15 +120,20 @@ def entry(key: str) -> FR.Entry | None:
     return next((e for e in FR.ENTRIES if e.key == key), None)
 
 
+TILES_AT = "home/_numbers.html"
+"""Where Home's Know your numbers prints its tiles: an entry with a tile is printed there, though
+a ratio's tile writes its figure through no filter the registry's list of places reads."""
+
+
+def _printed_at(e: FR.Entry) -> set[str]:
+    return {p.split(": ", 1)[0] for p in e.printed_at} | ({TILES_AT} if e.tiles else set())
+
+
 def printed_in(*templates: str) -> list[FR.Entry]:
     """The entries these templates print, each once, in the registry's order, read from each
-    entry's own list of the places it is printed: a card's opener explains every registered
-    figure its card prints."""
-    return [
-        e
-        for e in FR.ENTRIES
-        if any(p.split(": ", 1)[0] in templates for p in e.printed_at) and entry(e.key)
-    ]
+    entry's own list of the places it is printed (and its tiles): a card's opener explains every
+    registered figure its card prints."""
+    return [e for e in FR.ENTRIES if _printed_at(e) & set(templates) and entry(e.key)]
 
 
 def has_file(key: str) -> bool:
