@@ -256,19 +256,19 @@ class Rate(Decimal):
 
     exact: Decimal
 
-    def __new__(cls, exact: Decimal) -> Rate:
+    def __new__(cls, exact: Decimal | str) -> Rate:
         exact = Decimal(exact)
         rate = super().__new__(cls, _trim(_round(exact, "0.1")))
         rate.exact = exact
         return rate
 
-    def __reduce__(self):
-        return (Rate, (self.exact,))
+    def __reduce__(self) -> tuple[type[Rate], tuple[str]]:
+        return (Rate, (str(self.exact),))
 
     def __copy__(self) -> Rate:
         return self
 
-    def __deepcopy__(self, memo) -> Rate:
+    def __deepcopy__(self, memo: object) -> Rate:
         return self
 
 
