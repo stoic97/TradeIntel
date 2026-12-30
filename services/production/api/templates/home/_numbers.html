@@ -32,6 +32,9 @@
 {%- if nums %}
 <section class="card hs-sec hs-numbers hn" aria-labelledby="hs-numbers">
   <div class="hs-head"><h2 class="card-title" id="hs-numbers">Know your numbers{% if nums.same_day_basis %} <span class="hs-i" title="Batting average, average win and loss, win/loss ratio and longest losing run count same-day trades only">ⓘ</span>{% endif %}</h2><a class="link link--back" href="/numbers">All your numbers</a></div>
+  {%- if untimed is defined and untimed %}
+  <p class="hs-id-note hn-untimed"><span class="num">{{ Figure(untimed, "contract-days")|count }}</span> {{ untimed_words }}</p>
+  {%- endif %}
   <div class="hs-panels">
     <div class="hs-panel">
       <h3 class="label hs-panel__title">General</h3>
