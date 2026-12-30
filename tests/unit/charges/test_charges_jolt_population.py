@@ -123,7 +123,10 @@ def test_a_trade_left_out_of_the_waterfall_is_not_in_the_average_winner(client, 
     _store(engine, _record())
     text = _text(client)
     assert "made ₹658" not in text
-    assert "2 trades are not in this: their result is before charges." in text
+    assert (
+        "2 trades have no calculated charge: Before and After charges count them with no charge "
+        "taken off."
+    ) in text
 
 
 def test_the_ipft_step_is_named_in_full():

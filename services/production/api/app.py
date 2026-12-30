@@ -19,6 +19,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from services.production.accounts import google_sign_in
 from services.production.api import (
     chance,
     connect_sync,
@@ -117,6 +118,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_middleware(head_requests.HeadAsGet)  # innermost: added first
     app.add_middleware(limits.BodyCap, refuse=_body_too_large)
     app.state.since_restart = limits.SinceRestart()
+    app.state.google_keys = google_sign_in.GoogleKeys()
     app.state.started_at = datetime.now(UTC)
     app.add_middleware(limits.ErrorCount)
     app.add_middleware(request_log.RequestLog)  # outermost: it times and writes every request

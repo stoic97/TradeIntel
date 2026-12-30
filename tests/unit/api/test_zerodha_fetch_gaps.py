@@ -90,6 +90,25 @@ def test_no_line_when_nothing_between_the_fetches_was_a_trading_day(client, engi
     assert "Scope has no fetch" not in _text(client.get("/connect/zerodha").text)
 
 
+def test_the_line_names_a_2027_trading_day_and_not_the_holiday_beside_it(client, engine):
+    """TICKET-1372, gate 2: Tuesday 26 Jan 2027 is Republic Day; Wednesday 27 Jan NSE is open."""
+    _connect(client)
+    _set_days(engine, "2027-01-25 2027-01-28")
+    text = _text(client.get("/connect/zerodha").text)
+    assert (
+        "Scope has no fetch for 27 Jan 2027. Upload your Zerodha tradebook to fill that day."
+        in text
+    )
+    assert "26 Jan 2027" not in text
+
+
+def test_no_line_when_only_a_2027_holiday_lies_between_the_fetches(client, engine):
+    """TICKET-1372, gate 2: nothing was missed on Republic Day. The day after it, unfetched, is."""
+    _connect(client)
+    _set_days(engine, "2027-01-25 2027-01-27")
+    assert "Scope has no fetch" not in _text(client.get("/connect/zerodha").text)
+
+
 def test_no_line_after_a_single_fetch(client, engine):
     _connect(client)
     _set_days(engine, "2026-12-14")

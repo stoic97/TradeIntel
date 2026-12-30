@@ -17,6 +17,9 @@
     <dt>{{ words.STEP_AFTER }}</dt><dd>{{ money(own.after) }}</dd>
   </dl>
   <p class="gross-line">{{ own.already }}</p>
+  {%- if own.worked_out %}
+  <p class="gross-line">{{ own.worked_out }}</p>
+  {%- endif %}
   {%- elif calc %}
   {#- The charges are calculated already: nothing to add, only the brokerage to change. -#}
   <p class="label label--plain">Your upload</p>

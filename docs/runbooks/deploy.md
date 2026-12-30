@@ -517,6 +517,7 @@ with nothing wrong.
 
     ( cd /srv/scope || { echo "STOP: not on the server"; exit 1; }
       stop() { echo "STOP: $1"; exit 1; }
+      MEANT_OFF="scope-broker-sync.timer"
       LOG=$(journalctl -u scope --since "-3 min" --no-pager) || stop "journalctl failed"
       echo "$LOG" | grep -E "Application startup complete|Traceback"
       echo "$LOG" | grep -q "Application startup complete" || stop "no startup line yet; wait ten seconds and paste this block again"
@@ -525,6 +526,25 @@ with nothing wrong.
       ls migrations/versions | sort | tail -1
       curl -s https://scope.plusev.in/health || stop "curl /health failed"; echo
       curl -s -o /dev/null -w '%{http_code}\n' https://scope.plusev.in/login || stop "curl /login failed"
+      UNITS=$(git ls-tree --name-only HEAD deploy/) || stop "cannot list deploy/ at the checked-out tag"
+      ASK=0
+      for f in $UNITS; do
+        case "$f" in *.timer) ;; *) continue ;; esac
+        t=${f#deploy/}; s=${t%.timer}.service
+        on=$(systemctl is-enabled "$t" 2>/dev/null); test -n "$on" || on=not-found
+        act=$(systemctl is-active "$t" 2>/dev/null); test -n "$act" || act=unknown
+        at=$(systemctl show -p ExecMainStartTimestamp --value "$s" 2>/dev/null)
+        code=$(systemctl show -p ExecMainStatus --value "$s" 2>/dev/null)
+        case "$at" in ''|n/a) last="never run" ;; *) last="last exit $code" ;; esac
+        case "$on" in enabled|enabled-runtime) off= ;; *) off=yes ;; esac
+        case " $MEANT_OFF " in *" $t "*) test -z "$off" || { echo "$t: $on, $act, $last - off (meant to be)"; continue; } ;; esac
+        echo "$t: $on, $act, $last"
+        if test "$on" = not-found; then echo "ANSWER: $t ships in this tag but is not installed"; ASK=$((ASK + 1))
+        elif test -n "$off"; then echo "ANSWER: $t is installed but not enabled ($on)"; ASK=$((ASK + 1))
+        elif test "$act" != active; then echo "ANSWER: $t is enabled but not active ($act), so it does not run"; ASK=$((ASK + 1)); fi
+        case "$last" in "last exit 0"|"never run") ;; *) echo "ANSWER: $s exited $code on its last run; read journalctl -u $s"; ASK=$((ASK + 1)) ;; esac
+      done
+      test "$ASK" = 0 || stop "$ASK ANSWER line(s) above: write each in the deploy log with its answer (step f)"
       echo "DONE check"
     )
 
@@ -533,12 +553,63 @@ the newest migration file (the startup log prints no alembic lines, and `alembic
 cannot run on its own). `/health` says `"code_version":"v2026.11.14"`, **the tag**: a sha
 there means the checkout did not land on the tag. `/login` answers `200`.
 
+Then one line per timer the tag ships, read from `deploy/` at the checked-out tag, never from a
+list kept here: the timer, enabled or not (`systemctl is-enabled`), active or not
+(`systemctl is-active`), and its service's last exit code, or `never run`. systemd forgets a run
+when the box restarts, so `never run` means not since the box last started. For example
+`scope-market.timer: enabled, active, last exit 0`, and
+`scope-broker-sync.timer: disabled, inactive, never run - off (meant to be)`.
+
+A timer that is on `MEANT_OFF` and off prints `off (meant to be)` and asks nothing; today the
+list is `scope-broker-sync.timer` alone, and it changes only by a PR that says why. Any other
+timer that is not installed, not enabled or not active, and any service whose last run exited
+non-zero, prints a line starting `ANSWER:` (TICKET-1411). Every timer is printed first; then, if
+any line starts `ANSWER:`, the block ends in one `STOP:` line instead of `DONE check`. An
+`ANSWER:` line is not fixed by pasting the block again: a person answers it (enable and start the
+timer, run the train's once block that installs it, or say why it stays off), and the line goes
+in the deploy log with that answer (step f).
+
 ### f. Log it
 
 Add the entry at the top of `docs/runbooks/deploys.md`, in the shape the entries there
 use: tag, previous tag, time IST, who ran it, the restore point printed in step d, the
 alembic revision from step e, the train's ticket ids. Open it as a one-file PR titled
 `deploy: v2026.11.14`. No login ids, passwords or keys in it; the repository is public.
+
+Two lines every entry carries (TICKET-1411):
+
+- **Timers:** each `ANSWER:` line step e printed, word for word, with its answer; or `none`.
+- **Once blocks:** each one-off block of this train, `run` or `not run`, with the reason (for
+  example `not run: the units were already installed by an earlier train`); or `none on this
+  train`. A once block is a section of this runbook whose heading or bold lead-in says
+  "once" (`### Train 3, once: ...`, `**Production, once, after the deploy that carries it:**`).
+  The train's are the ones new or changed since the previous tag. Paste this on **your own
+  machine**, in a TradeIntel checkout, with `PREV=` and `TAG=` filled:
+
+      ( stop() { echo "STOP: $1"; exit 1; }
+        PREV=v2026.11.07; TAG=v2026.11.14
+        ROOT=$(git rev-parse --show-toplevel 2>/dev/null) || stop "run this in a TradeIntel checkout on your own machine"
+        cd "$ROOT" || stop "cannot enter $ROOT"
+        git fetch --quiet --tags origin || stop "git fetch failed; nothing was compared"
+        T=$(mktemp -d) || stop "mktemp failed"
+        git show "$TAG:docs/runbooks/deploy.md" > "$T/new" || stop "cannot read deploy.md at $TAG"
+        git show "$PREV:docs/runbooks/deploy.md" > "$T/old" || stop "cannot read deploy.md at $PREV"
+        awk -v prev="$PREV" '
+          function once(s) { return (s ~ /^#/ || s ~ /^\*\*/) && tolower(s) ~ /(^|[^a-z])once([^a-z]|$)/ }
+          FNR == 1 { cur = ""; f++ }
+          /^#/ { match($0, /^#+/); if (cur != "" && !(bold == 0 && RLENGTH > lvl)) cur = ""; if (cur == "" && once($0)) { cur = $0; bold = 0; lvl = RLENGTH } }
+          /^\*\*/ { if (cur != "" && bold) cur = ""; if (cur == "" && once($0)) { cur = $0; bold = 1 } }
+          cur != "" { text[f, cur] = text[f, cur] $0 "\n"; if (f == 1 && !(cur in seen)) { seen[cur] = 1; order[++n] = cur } }
+          END { k = 0; for (i = 1; i <= n; i++) if (text[1, order[i]] != text[2, order[i]]) { print "once: " order[i]; k++ }; print k " once block(s) new or changed since " prev }
+        ' "$T/new" "$T/old" || stop "awk failed; nothing was listed"
+        rm -rf "$T"
+        echo "DONE once blocks"
+      )
+
+  Expected: one `once:` line per once block new or changed since `PREV`, a count, and
+  `DONE once blocks`. Each `once:` line goes in the entry as run or not run, with the reason. A
+  once section runs from its heading to the next heading at the same level or above, or from its
+  bold lead-in to the next bold lead-in or heading.
 
 ### g. Sync the loop tracker
 
@@ -684,6 +755,39 @@ production answers anything else, put the old file back at once:
 Log it at the top of `docs/runbooks/deploys.md`: the time, who did it, the sha, and the
 before and after codes.
 
+### Tokens out of Caddy's log
+
+A reset link carries its token after `#`, which a browser never sends, so Caddy never sees it.
+A link with `?token=` (typed by hand, or the recovery email's confirm link) would still reach
+Caddy's log, so both site blocks in `deploy/Caddyfile` log through a filter that deletes the
+`token` query parameter. The line, inside each block's `log { ... }`, in place of
+`format console`:
+
+    format filter {
+        wrap console
+        fields {
+            request>uri query {
+                delete token
+            }
+        }
+    }
+
+It is a `deploy/Caddyfile` change, so it is installed by the two blocks above, before the train
+that carries it. Then prove it on the box: one request each with a made-up token, and the made-up
+token must not be in either log (both counts `0`; staging answers `401` without its password,
+and the line is written all the same):
+
+    ( curl -s -o /dev/null -w "production: %{http_code}\n" "https://scope.plusev.in/password/reset?token=caddy-log-check"
+      curl -s -o /dev/null -w "staging: %{http_code}\n" "https://staging.scope.plusev.in/password/reset?token=caddy-log-check"
+      sleep 2
+      echo "production lines with it: $(grep -c caddy-log-check /var/log/caddy/scope.log)"
+      echo "staging lines with it: $(grep -c caddy-log-check /var/log/caddy/scope-staging.log)"
+    )
+
+Record on the ticket the line installed and the two counts, never a real token. uvicorn's own
+access line for the reset and confirm paths is written without its query string by the app
+itself (`request_log.DropSecretQueries`), so nothing changes in the service files.
+
 ## Market data (TICKET-998)
 
 Bars for the bar-based figures live in `/srv/scope/data/market`, one gzip file per trading day
@@ -701,8 +805,12 @@ current; nobody's laptop does.
    says to paste the address bar.
 3. Seed the series from the laptop that holds them, as `docs/runbooks/price-series.md` says
    (split with `scripts/split_series_by_day.py`, then `scp -r` the folder up).
-4. Each morning after 06:00, open `/admin`, **Market data**, and Connect Fyers. The day's login
-   ends at 06:00 the next day.
+4. Each trading morning after 06:00, the founder opens `/admin`, **Market data**, and connects
+   Fyers on his own Fyers account; nobody else uses his sign-in (ruling of 24 Dec 2026,
+   TICKET-1412). The day's login ends at 06:00 the next day. It cannot place orders: the app (made
+   23 Dec 2026) has Profile details, Transaction info, Historical data, and Quotes and market data,
+   and order placement is not granted. TICKET-1440 will replace this daily sign-in: the server
+   renews the token itself from Fyers' 15-day refresh token.
 
 **What runs:** `scope-market.timer` starts `scope-market.service` every ten minutes and at 00:15
 IST. Each run adds every finished session after the last day held (never today's), fetches the

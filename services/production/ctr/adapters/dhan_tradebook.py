@@ -26,6 +26,12 @@ rejected rather than guessed (Research Spec s4.2 -- contract identity).
 **There is no charges column.** ``fees_available`` is False, so every currency figure
 from this file is gross until a charges statement arrives (s4.5).
 
+**A broker connection's fetch adds one** (``CHARGED_HEADER``): Dhan's Trade History API gives
+each trade's own charges, and the fetch writes them after the export's columns
+(``accounts.dhan_trades``). A row with any of them is that fill's charges, as Dhan stated them,
+kept per fill (``ParseResult.fill_charges``), as Global Transactions' are. A row with none (every
+cell empty), or a row of the export's own 11 cells, has none: the rate table prices its trade.
+
 Times are IST. ``Order`` is the product type (INTRADAY / MARGIN / DELIVERY), not an
 order id -- this export carries no id, so fills are identified by their content hash.
 """
@@ -59,6 +65,18 @@ HEADER: tuple[str, ...] = (
     "Trade Value",
     "Status",
 )
+
+CHARGE_COLUMNS: tuple[str, ...] = (
+    "Brokerage",
+    "GST",
+    "STT",
+    "SEBI Fees",
+    "Stamp Duty",
+    "Txn. Charges",
+)
+"""Dhan's own charges on one trade, as a connection's fetch writes them (Global's own names)."""
+CHARGED_HEADER: tuple[str, ...] = HEADER + CHARGE_COLUMNS
+"""The header a connection's fetch writes: the export's columns, then the trade's charges."""
 
 IST = ZoneInfo("Asia/Kolkata")
 ACCEPTED_STATUS = "Traded"
@@ -121,6 +139,29 @@ def _decimal(raw: str, field_name: str) -> Decimal:
         return Decimal(raw.strip())
     except (InvalidOperation, ValueError) as exc:
         raise RowRejected(f"{field_name} is not a number: {raw!r}") from exc
+
+
+def charges_of(row: dict[str, str]) -> Decimal | None:
+    """A row's own charges, added up as written; None where it states none (no charge cell
+    filled, as on every row of Dhan's own export)."""
+    cells = [(c, (row.get(c) or "").strip()) for c in CHARGE_COLUMNS]
+    if not any(raw for _c, raw in cells):
+        return None
+    total = sum((_decimal(raw, c) for c, raw in cells if raw), Decimal(0))
+    if total < 0:
+        raise RowRejected(f"charges add up to {total}, below zero")
+    return total
+
+
+def states_charges(line: str) -> bool:
+    """Whether a row, as a record keeps it, states its trade's own charges."""
+    values = next(csv.reader([line]), [])
+    if len(values) != len(CHARGED_HEADER):
+        return False
+    try:
+        return charges_of(dict(zip(CHARGED_HEADER, values, strict=True))) is not None
+    except RowRejected:
+        return False
 
 
 def _parse_row(row: dict[str, str], trader_id: str, raw_hash: str) -> Fill:
@@ -223,28 +264,38 @@ def parse(source: Iterable[str] | str | Path, *, trader_id: str, raw_hash: str) 
 
     reader = csv.reader(lines)
     header = tuple(h.strip() for h in next(reader))
-    if header != HEADER:
+    if header not in (HEADER, CHARGED_HEADER):
         raise ValueError(
             f"header does not match {FORMAT_ID}\n  expected: {HEADER}\n  found:    {header}"
         )
 
     fills: list[Fill] = []
+    charges: dict[str, Decimal] = {}
     rejected: list[Rejection] = []
     rows_in = 0
+    # A row is the export's own 11 cells or a fetched one with its charges, under either
+    # header: a record joins an earlier file's rows with fetched ones, and a stored record's
+    # rows are read again under the reader's own header (``mirror.loader``).
+    widths = {len(HEADER), len(CHARGED_HEADER)}
 
     for offset, values in enumerate(reader, start=2):
         if not any(v.strip() for v in values):
             continue  # a blank trailing line is not a row
         rows_in += 1
         raw = ",".join(values)
-        if len(values) != len(HEADER):
+        if len(values) not in widths:
             rejected.append(
-                Rejection(offset, f"expected {len(HEADER)} columns, found {len(values)}", raw)
+                Rejection(offset, f"expected {len(header)} columns, found {len(values)}", raw)
             )
             continue
-        row = dict(zip(HEADER, values, strict=False))
+        row = dict(zip(CHARGED_HEADER, values, strict=False))
         try:
-            fills.append(_parse_row(row, trader_id=trader_id, raw_hash=raw_hash))
+            stated = charges_of(row)
+            fill = _parse_row(row, trader_id=trader_id, raw_hash=raw_hash)
+            fills.append(fill)
+            if stated is not None:
+                # Two fills alike in every field are one id: their charges are added.
+                charges[fill.fill_id] = charges.get(fill.fill_id, Decimal(0)) + stated
         except RowRejected as exc:
             rejected.append(Rejection(offset, str(exc), raw))
         # A broad catch on purpose: an unforeseen failure must become a recorded
@@ -259,5 +310,6 @@ def parse(source: Iterable[str] | str | Path, *, trader_id: str, raw_hash: str) 
         rows_in=rows_in,
         fills=fills,
         rejected=rejected,
-        fees_available=False,  # this export carries no charges column
+        fees_available=False,  # per trip they are worked from fill_charges, by the pipeline
+        fill_charges=charges,
     )

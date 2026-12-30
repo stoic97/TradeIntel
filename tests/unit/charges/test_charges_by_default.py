@@ -156,12 +156,13 @@ def test_the_before_charges_figure_is_one_tap_from_the_headline(client, path):
 
 @pytest.mark.parametrize("path", ["/", "/mirror"])
 def test_the_before_charges_figure_is_the_files_own_to_the_rupee(client, path):
-    """Trade B alone: 300 in the file, 243.388634 after charges of 56.611366. The printed parts,
-    243 and 56, add up to 299; the figure before charges is still the file's 300."""
+    """Trade B alone: 300 in the file, 243.388634 after charges of 56.611366. The charges are
+    printed as the charges page prints them, before less after, each cut: 300 - 243 =
+    57, so the printed parts, 243 and 57, add up to the file's 300."""
     rows = (_row("2024-10-01", "11:00:00", "BUY", 60), _row("2024-10-01", "11:30:00", "SELL", 63))
     send_file(client, ("\n".join((HEADER, *rows)) + "\n").encode())
     page = get(client, path)
-    assert "Charges (calculated, not from your broker): ₹56." in said(page)
+    assert "Charges (calculated, not from your broker): ₹57." in said(page)
     assert "Before charges: +₹300." in before_tap(page)
 
 
@@ -394,3 +395,31 @@ def test_on_a_phone_the_charges_line_stays_between_the_kpis_and_your_edge():
         encoding="utf-8"
     )
     assert card.index("home/_charges.html") < card.index('class="hs-find"')
+
+
+def test_home_folds_the_charges_into_one_line_that_opens_to_them(client):
+    """rikk's seventh review of Scope home (26 Dec 2026): the charges and their caveats were five
+    lines above the result; one line now, opening to the signed lines. Moved by hand (Scope's
+    first page as one story, the same day): the line is the Charges row of Where the money went,
+    "Charges, calculated −₹110" (LABEL's figure, worked by hand above), under the result, and
+    "How the charges were counted" opens to the signed lines."""
+    send_file(client)
+    home = client.get("/mirror").text
+    row = re.search(r'<div class="home-money__row" data-money="charges">(.*?)</div>', home, re.S)
+    assert row, "Where the money went has no Charges row"
+    assert said(row.group(1)) == "Charges, calculated −₹110"
+    at = home.index('<details class="home-money__how"')
+    fold = home[at : home.index("</details>", at)]
+    assert "How the charges were counted" in fold
+    assert LABEL in said(fold)
+    assert home.index("Counted from your file") < home.index('id="money"') < at
+
+
+def test_the_charges_pill_keeps_its_words_together(client):
+    """The pill was a flex box with a gap; with its words and figure as separate items the gap fell
+    before the comma ("₹110 , calculated"). Changed by hand (one story): the row's name keeps its
+    words in one span, the figure in its own cell."""
+    send_file(client)
+    home = client.get("/mirror").text
+    name = re.search(r'data-money="charges">\s*<span class="home-money__name">(.*?)</span>', home)
+    assert name and name.group(1) == "Charges, calculated"

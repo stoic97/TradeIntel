@@ -414,7 +414,8 @@ def weekdays(same, nets, only: dict) -> dict | None:
         "rows": rows,
         "zero": zero,
         "few_at": mx.SMALL_SAMPLE_TRIPS,
-        "clock": SM.hero_href("clock"),
+        # By hour opens the clock, which reads the hour: with no trade times there is none to open.
+        "clock": SM.hero_href("clock") if mx.timed_trips(same) else None,
         "worst": next((r["name"] for r in rows if r["worst"]), None),
     }
 

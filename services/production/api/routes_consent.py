@@ -61,9 +61,14 @@ def _grants_on_an_older_text(sess, trader: m.Trader) -> set[s.ConsentPurpose]:
     }
 
 
+def trader_now() -> datetime:
+    """The time where the trader is, which the exchanges' session times are written in."""
+    return datetime.now(ZoneInfo("Asia/Kolkata"))
+
+
 def trader_today() -> date:
     """Today where the trader is, so an upload just after midnight IST is not yesterday."""
-    return datetime.now(ZoneInfo("Asia/Kolkata")).date()
+    return trader_now().date()
 
 
 def upload_page(

@@ -18,7 +18,9 @@ from services.production.api import trade_list as TL
 from services.production.api import year_view as YV
 from services.production.db import models as m
 from services.production.db.session import make_session
+from services.production.mirror import loader
 from services.production.mirror import metrics as mx
+from tests.helpers.drawn_record import trip
 
 SIGNED = ("18640", "18641", "18644", "18645")
 
@@ -339,20 +341,27 @@ def test_one_month_traded_is_said_in_the_singular():
     assert YV.months_line(2, 3) == "2 of the 3 months you traded"
 
 
-def test_the_drawdown_prints_the_amount_home_prints_for_the_same_drop():
-    """Home's "Biggest drop" cuts the high and the low first and prints their difference; the year
-    printed the fall cut alone, a rupee apart (27,647 against Home's 27,646). Peak 444.60, low
-    −27,202.40: 444 and −27,202 printed, so 27,646."""
-    from types import SimpleNamespace
-
-    fall = SimpleNamespace(
-        amount=Decimal("27647"),
-        points=(("2026-03-02", Decimal("444.60")), ("2026-03-03", Decimal("-27202.40"))),
-        first=1,
-    )
-    assert YV.fall_printed(fall) == Decimal("27646")
-    start = SimpleNamespace(amount=Decimal("300.40"), points=(("d", Decimal("-300.40")),), first=0)
-    assert YV.fall_printed(start) == Decimal("300")
+@pytest.mark.parametrize(
+    ("nets", "printed"),
+    [(("444.60", "-27647"), "−₹27,647"), (("-300.40", "50"), "−₹300")],
+    ids=["from-a-peak", "from-the-start"],
+)
+def test_the_drawdown_prints_the_amount_home_prints_for_the_same_drop(
+    client, monkeypatch, nets, printed
+):
+    """One fall, one amount: each trade in it as printed, added up (TICKET-1458). By hand: after a
+    peak of 444.60 the one trade in the fall prints −27,647, and Home's "Biggest drop" says so too.
+    The year first printed 27,646, the exact peak and bottom cut once."""
+    record = [
+        trip(f"t{n}", f"2026-03-0{n + 2}T10:00", f"2026-03-0{n + 2}T10:30", net)
+        for n, net in enumerate(nets)
+    ]
+    real = loader.load_for
+    monkeypatch.setattr(loader, "load_for", lambda *a, **kw: (record, real(*a, **kw)[1]))
+    year = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", client.get("/year/2026").text))
+    home = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", client.get("/").text))
+    assert year.split("Max drawdown (peak to trough)")[1].split()[0].rstrip(".") == printed
+    assert re.search(r"Biggest drop\D*?([−-]₹[\d,]+)", home).group(1) == printed
 
 
 # ---------- exact month labels (rikk, 19 Dec; D9 comment 18673, signed in 18674) ----------

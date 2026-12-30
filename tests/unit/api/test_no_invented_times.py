@@ -209,7 +209,8 @@ def test_the_first_30_minutes_count_only_the_trades_with_times(mixed):
     # and 13:10: none in the first 30 minutes, all 8 in the rest. The 24 contract-days with no
     # times are in neither (midnight is not before the open).
     assert re.search(r"First 30 minutes: ₹0 across 0 ", page), page
-    assert re.search(r"The rest: [^.]* across 8 contract-days", page), page
+    # A record with Global-only days counts trades, those days named in its one line (1456).
+    assert re.search(r"The rest: [^.]* across 8 trades", page), page
 
 
 def test_a_trade_with_no_times_is_in_neither_side_of_the_opening_filter(timeless, engine):
@@ -246,3 +247,177 @@ def test_on_a_phone_the_left_out_line_sits_under_the_id_strip():
     note = re.search(r"\.hs-id-note \{ order: (\d+);", css)
     assert strip is not None
     assert note is not None and note.group(1) == strip.group(1)  # same order, after it in the page
+
+
+# ---------- the hero screens and fact pages a longer record reaches ----------
+# The record above is too small for the pages that wait for a minimum (30 trades a book, ten
+# days), so the walk saw them empty. On a real Global Transactions file they showed "Thursday
+# 00:00", the ten days on a 00:00 clock, "median 0 min" and "100 of 100 losers closed within 5
+# minutes". The longer record (TR.LONG_GLOBAL_TEXT) reaches them.
+
+ZERO_MINUTES = re.compile(r"\b0 minutes\b|\b\d+ min\b")
+QUICK_COUNT = re.compile(r"\d+ of 100 (?:losers|winners) closed within 5 minutes")
+QUICK_TITLE = "closed within 5 minutes"
+DAY_NOT_TIME = "Your file gives each trade its day and not its time, so this isn't counted."
+"""The no-times state's sentence (scope/_state.html), signed with its tag."""
+
+
+@pytest.fixture()
+def timeless_long(engine):
+    """A Global Transactions record of 40 contract-days on 20 days, every one at midnight."""
+    return _upload(upload_client(engine), [("global.csv", TR.LONG_GLOBAL_TEXT)])
+
+
+@pytest.fixture()
+def mixed_long(engine):
+    """The longer Global file with the trade-level file for 6 to 9 Apr: those days' trades
+    with their times, the other 16 days' Global rows with none."""
+    return _upload(
+        upload_client(engine),
+        [
+            ("TRADE_HISTORY_CSV_made_up.csv", TR.MIXED_TRADE_TEXT),
+            ("global.csv", TR.LONG_GLOBAL_TEXT),
+        ],
+    )
+
+
+HERO_AND_FACT = (
+    "/scope/hero/clock",
+    "/scope/hero/money",
+    "/scope/hero/wins-and-losses",
+    "/mirror/fact/math",
+    "/mirror/fact/money",
+    "/mirror/fact/best-days",
+    "/mirror/chapter/2",
+)
+
+
+def _leaks(text: str) -> list[str]:
+    return [
+        text[max(0, m.start() - 60) : m.end() + 20]
+        for pattern in (MIDNIGHT, ZERO_MINUTES, QUICK_COUNT)
+        for m in pattern.finditer(text)
+    ]
+
+
+@pytest.mark.parametrize("path", HERO_AND_FACT)
+def test_a_hero_screen_or_fact_page_shows_no_midnight_no_hold_and_no_quick_count(
+    timeless_long, path
+):
+    response = timeless_long.get(path)
+    assert response.status_code == 200
+    leaks = _leaks(_text(response.text))
+    assert not leaks, (path, leaks)
+
+
+def test_the_old_hold_address_shows_no_hold_and_no_quick_count(timeless_long):
+    response = timeless_long.get("/mirror/fact/hold", follow_redirects=True)
+    assert str(response.url).endswith("/mirror/fact/math")
+    text = _text(response.text)
+    assert not _leaks(text), _leaks(text)
+    assert NO_TIMES in text
+
+
+def test_the_walk_on_the_longer_record_reaches_the_heroes_and_finds_no_invented_time(
+    timeless_long,
+):
+    pages = _walk(timeless_long)
+    walked = {url.split("?")[0] for url in pages}
+    assert set(HERO_AND_FACT) <= walked, sorted(set(HERO_AND_FACT) - walked)
+    found = {url: leaks for url, html in pages.items() if (leaks := _leaks(_text(html)))}
+    assert not found, found
+
+
+def test_the_clock_screen_names_no_costliest_slot_without_times(timeless_long):
+    text = _text(timeless_long.get("/scope/hero/clock").text)
+    assert "Your costliest slot" not in text, text
+    assert NO_TIMES in text
+
+
+def test_the_money_screen_says_no_times_in_place_of_the_ten_days_and_the_holds(timeless_long):
+    page = timeless_long.get("/scope/hero/money").text
+    text = _text(page)
+    # The five best and worst days are days: their sums stay. The picture puts each trade on
+    # the clock it closed at, and the holds are minutes: each says the state instead.
+    assert "Your worst trading days" in text and "Your best trading days" in text
+    assert "on one clock" not in text, "the ten days were drawn on a clock"
+    assert "hero-days__picture" not in page
+    assert "Winners were open" not in text and "Losers were open" not in text
+    assert text.count(NO_TIMES) >= 2, text
+
+
+def test_the_best_days_page_draws_no_clock_without_times(timeless_long):
+    text = _text(timeless_long.get("/mirror/fact/best-days").text)
+    assert "on one clock" not in text
+    assert NO_TIMES in text
+
+
+def test_the_money_page_says_no_median_hold_of_the_five_without_times(timeless_long):
+    text = _text(timeless_long.get("/mirror/fact/money").text)
+    assert "ran a median of" not in text and "in a median of" not in text
+
+
+def test_wins_and_losses_says_no_times_in_place_of_the_quick_closes_and_the_holds(
+    timeless_long,
+):
+    text = _text(timeless_long.get("/scope/hero/wins-and-losses").text)
+    assert "They were open a median" not in text, text
+    assert not QUICK_COUNT.search(text), text
+    assert "No winner or loser in this book was closed within 5 minutes" not in text
+    assert NO_TIMES in text and DAY_NOT_TIME in text
+
+
+def test_the_math_page_says_no_times_in_place_of_each_books_holds(timeless_long):
+    text = _text(timeless_long.get("/mirror/fact/math").text)
+    for said in ("Losers were open", "Winners were open", "They were open a median"):
+        assert said not in text, said
+    assert not QUICK_COUNT.search(text)
+
+
+def test_chapter_two_says_how_long_a_trade_was_open_is_not_counted(timeless_long):
+    text = _text(timeless_long.get("/mirror/chapter/2").text)
+    assert "open a median of" not in text, text
+    assert "how long a trade was open isn't counted" in text
+
+
+def test_scope_lists_leave_off_the_views_that_need_times(timeless_long):
+    for path in ("/mirror", "/"):
+        text = _text(timeless_long.get(path).text)
+        assert QUICK_TITLE not in text, (path, text[text.find(QUICK_TITLE) - 200 :][:300])
+
+
+def test_home_by_hour_does_not_open_the_clock_without_times(timeless_long):
+    page = timeless_long.get("/").text
+    assert not re.search(r'href="/scope/hero/clock"[^>]*>By hour', page)
+
+
+def test_home_by_hour_opens_the_clock_on_a_record_with_times(mixed_long):
+    page = mixed_long.get("/").text
+    assert re.search(r'href="/scope/hero/clock"[^>]*>By hour', page)
+
+
+# ---------- gate 4 on the longer mixed record: the holds read the timed trades only ----------
+
+
+def test_each_books_holds_and_quick_closes_count_the_timed_trades_only(mixed_long, engine):
+    from sqlalchemy import select
+
+    from services.production.ctr.adapters import units
+    from services.production.db import models as m
+    from services.production.db.session import make_session
+    from services.production.mirror import loader
+    from services.production.mirror import metrics as mx
+
+    with units.counting(units.current()), make_session(engine) as sess:
+        trader = sess.scalars(select(m.Trader).where(m.Trader.login_id == "rikk")).one()
+        trips, _imp = loader.load_for(sess, trader)
+    nifty = next(b for b in mx.math_by_book(mx.same_day_trips(trips)) if b.years)
+    # The book's timed trades are the trade-level file's 4 NIFTY winners, each held 10:05 to
+    # 10:35: 1800 s. It has no timed loser, so the losers' hold is no figure, not 0. None of
+    # the timed trades closed within 5 minutes; the 32 Global rows are in neither share.
+    assert nifty.whole.winners_median_seconds == 1800
+    assert nifty.whole.losers_median_seconds is None
+    assert nifty.quick_closes is not None
+    assert (nifty.quick_closes.winners_percent, nifty.quick_closes.closed) == (0, 0)
+    assert nifty.biggest_losers is not None
+    assert nifty.biggest_losers.median_seconds is None

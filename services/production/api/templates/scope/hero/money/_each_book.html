@@ -19,7 +19,9 @@
   {%- if w.break_even_percent is not none %}
   <p class="body">Break even at <span class="num">{{ Figure(w.break_even_percent, "percent")|out_of_a_hundred_beside(w.win_percent) }}</span>{% if w.more_winners is not none %}, about <span class="num">{{ Figure(w.more_winners, "winners")|count }}</span> more {{ "winner" if w.more_winners == 1 else "winners" }} in <span class="num">{{ Figure(w.decided, unit_noun())|count }}</span>{% endif %}. Or at an average winner of {{ Figure(w.winner_needed, "rupees")|rupees(signed=false) }}, {{ money(w.winner_gap) }} on your {{ Figure(w.average_winner, "rupees")|rupees(signed=false) }}.</p>
   {%- endif %}
-  {%- if e.holds %}
+  {%- if e.no_times %}
+  {% with f=b.data.f %}{% include "scope/_state.html" %}{% endwith %}
+  {%- elif e.holds %}
   {{ ink_bars(e.holds) }}
   {%- endif %}
   {%- if w.losers_median_seconds is not none %}<p class="body">Losers were open a median <span class="num">{{ Figure(w.losers_median_seconds, "seconds")|minutes }}</span> min and lost a median {{ Figure(w.median_loser, "rupees")|rupees(signed=false) }}.</p>{% endif %}

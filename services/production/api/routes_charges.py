@@ -31,7 +31,7 @@ from services.production.api.routes_upload import (
 from services.production.charges import brokerage, compute, declared, record, statement
 from services.production.charges import waterfall as W
 from services.production.ctr.intake import confirmed as cols
-from services.production.ctr.intake import persist
+from services.production.ctr.intake import outcomes, persist
 from services.production.db import models as m
 from services.production.db.session import make_session
 from services.production.journal import constants as k
@@ -125,8 +125,11 @@ def own_view(sess, trader: m.Trader, imp: m.Import) -> dict | None:
     broker = record.broker_name(imp) if via else None
     if via is None or broker is None:
         return None
-    wf = W.build(W.load(sess, trader, imp), None)
+    entries = W.load(sess, trader, imp)
+    wf = W.build(entries, None)
     own = sum((s.amount for s in wf.steps if s.key == "own"), Decimal(0))
+    # a connection's trades its broker sent with no charges: theirs were worked out, counted
+    worked_out = sum(1 for e in entries if e.source == "calculated") if via == "connection" else 0
     return {
         "label": W.own_name(broker, via),
         "already": words.OWN_ALREADY[via].format(broker=broker),
@@ -134,6 +137,7 @@ def own_view(sess, trader: m.Trader, imp: m.Import) -> dict | None:
         "own": own,
         "other": wf.charges - own,
         "after": wf.after,
+        "worked_out": words.worked_out_line(broker, worked_out, outcomes.unit_of(imp)),
     }
 
 

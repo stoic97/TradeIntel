@@ -56,6 +56,33 @@ OWN_ALREADY = {
 # Not CALCULATED_LABEL, which is kept off a record whose broker states its charges. For D9.
 OWN_OTHER = "Charges Scope worked out from the published rates"
 
+# On a record from his connection, how many of its trades his broker sent with no charges of
+# their own: theirs are the ones worked out. New words, for D9 on the ticket. {one} and {many}
+# are the record's unit ("trade", "trades"), {n} is filled through Figure.
+OWN_WORKED_OUT_ONE = (
+    "1 {one} came from {broker} with no charges, so Scope worked out its charges from the "
+    "published rates."
+)
+OWN_WORKED_OUT_MANY = (
+    "{n} {many} came from {broker} with no charges, so Scope worked out theirs from the "
+    "published rates."
+)
+
+
+def worked_out_line(broker: str, n: int, unit) -> str | None:
+    """How many of a connection's trades (in the record's ``unit``) came with no charges of the
+    broker's own; None at 0."""
+    from services.production.api import formatting
+    from services.production.api.figures import Figure, through_figure
+
+    if n <= 0:
+        return None
+    if n == 1:
+        return OWN_WORKED_OUT_ONE.format(one=unit.one, broker=broker)
+    counted = through_figure(formatting.count)(Figure(n, unit.many))
+    return OWN_WORKED_OUT_MANY.format(n=counted, many=unit.many, broker=broker)
+
+
 # D9 signed 30 Nov (TICKET-1111)
 WHAT_WE_READ = "no — calculated, not from your broker"
 

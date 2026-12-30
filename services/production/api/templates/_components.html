@@ -241,7 +241,8 @@ Your normal day is <span class="num">{{ Figure(days.normal_day, unit_noun()) }}<
 
 {#- The bar at the top of a fact page: the lens (the chapter's dial at 56 px, this fact
     lit) and the path. Tapping the lens or the chapter goes up one level. On the phone
-    a long chapter name is cut to fit (api/dial.py, crumb). -#}
+    a long chapter name is cut to fit (api/dial.py, crumb). A page named as its chapter is
+    said once, as the page he is on; the lens still goes up to the chapter. -#}
 {#- His max drawdown in one line: how deep, from its peak's day to its bottom's. The money page
     says it, and the list of the fall's trades is headed with it. -#}
 {% macro drawdown_line(amount, from_day, to_day) -%}
@@ -255,7 +256,9 @@ Your normal day is <span class="num">{{ Figure(days.normal_day, unit_noun()) }}<
   <a class="path__lens" href="{{ chapter_href }}" aria-label="Scope out to {{ chapter }}"><svg class="path__lens-svg" viewBox="0 0 56 56" width="56" height="56" aria-hidden="true">{% for part in ("outer", "lit", "minor", "mid", "major", "inner", "div", "arc", "ring", "disc") %}<path class="lens__{{ part }}" d="{{ lens[part] }}"/>{% endfor %}</svg></a>
   <span class="path__crumbs{% if short %} path__crumbs--short{% endif %}">
     <a class="path__link" href="{{ scope_href }}">Scope</a><span class="path__sep" aria-hidden="true">›</span>
+    {%- if chapter != fact %}
     <a class="path__link" href="{{ chapter_href }}" title="{{ chapter }}" aria-label="{{ chapter }}">{{ name }}</a><span class="path__sep" aria-hidden="true">›</span>
+    {%- endif %}
     <span class="path__current" aria-current="page">{{ fact }}</span>
   </span>
 </nav>

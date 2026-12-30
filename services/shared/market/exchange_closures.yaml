@@ -24,19 +24,41 @@ exchanges:
 # list with its circular, move `through`, and run the challenge tests.
 announced:
   NSE:
-    through: 2026-12-31
+    through: 2027-12-31
     sources:
       - {year: 2026, circular: "NSE/CMTR/71775 (capital market) and NSE/FAOP/71777 (futures and options)", date: 2025-12-12}
+      - {year: 2027, circular: "NSE/CMTR/78111 (capital market, circular 173/2026) and NSE/FAOP/78112 (futures and options, circular 179/2026)", date: 2026-12-22}
     shut:
       - {day: 2026-11-24, shut: day, reason: "Prakash Gurpurb Sri Guru Nanak Dev"}
       - {day: 2026-12-25, shut: day, reason: Christmas}
+      - {day: 2027-01-26, shut: day, reason: "Republic Day"}
+      - {day: 2027-03-10, shut: day, reason: "Id-Ul-Fitr (Ramadan Eid)"}
+      - {day: 2027-03-22, shut: day, reason: "Holi"}
+      - {day: 2027-03-26, shut: day, reason: "Good Friday"}
+      - {day: 2027-04-14, shut: day, reason: "Dr. Baba Saheb Ambedkar Jayanti"}
+      - {day: 2027-04-15, shut: day, reason: "Shri Ram Navami"}
+      - {day: 2027-04-19, shut: day, reason: "Shri Mahavir Jayanti"}
+      - {day: 2027-05-17, shut: day, reason: "Bakri Id"}
+      - {day: 2027-06-16, shut: day, reason: "Muharram"}
+      - {day: 2027-10-29, shut: day, reason: "Diwali Laxmi Pujan. Muhurat timings to be notified"}
   BSE:
-    through: 2026-12-31
+    through: 2027-12-31
     sources:
       - {year: 2026, circular: "BSE notice 20251212-8, 'Trading Holidays for the Calendar Year 2026 for Equity and Equity Derivatives Segments'", date: 2025-12-12}
+      - {year: 2027, circular: "BSE notice 20261222-8, 'Trading Holidays for the Calendar Year 2027 for Equity and Equity Derivatives Segments'", date: 2026-12-22}
     shut:
       - {day: 2026-11-24, shut: day, reason: "Prakash Gurpurb Sri Guru Nanak Dev"}
       - {day: 2026-12-25, shut: day, reason: Christmas}
+      - {day: 2027-01-26, shut: day, reason: "Republic Day"}
+      - {day: 2027-03-10, shut: day, reason: "Id-Ul-Fitr (Ramadan Eid)"}
+      - {day: 2027-03-22, shut: day, reason: "Holi"}
+      - {day: 2027-03-26, shut: day, reason: "Good Friday"}
+      - {day: 2027-04-14, shut: day, reason: "Dr. Baba Saheb Ambedkar Jayanti"}
+      - {day: 2027-04-15, shut: day, reason: "Shri Ram Navami"}
+      - {day: 2027-04-19, shut: day, reason: "Shri Mahavir Jayanti"}
+      - {day: 2027-05-17, shut: day, reason: "Bakri Id"}
+      - {day: 2027-06-16, shut: day, reason: "Muharram"}
+      - {day: 2027-10-29, shut: day, reason: "Diwali Laxmi Pujan. Muhurat timings to be notified"}
   MCX:
     through: 2026-12-31
     sources:

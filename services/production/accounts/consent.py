@@ -124,6 +124,48 @@ CURRENT = ConsentText(
 )
 
 
+CURRENT_V3 = dataclasses.replace(
+    CURRENT,
+    version="3",
+    reviewed=False,
+    what_we_store=CURRENT.what_we_store.replace(
+        "If you add a recovery email, we keep it to send you a password reset link and use it for "
+        "nothing else. ",
+        "A recovery email is optional, and nothing asks for it when you sign up. If you add one on "
+        'your Account page, we keep it to send you a password reset link, and the "Your day is '
+        'in" email only if you switch that on. Remove it on your Account page and it is deleted '
+        "at once. ",
+    ),
+)
+"""Version 3: version 2 with the recovery email's sentence made exact: optional, never asked at
+sign-up, used for the reset link and for the day-in email only when he switches that on, and
+deleted the moment he removes it. Every other sentence is version 2's, word for word. A draft,
+not in force: ``version_in_force`` stays on version 2 until the switch-on makes this the text in
+force, reviewed."""
+
+
+_GOOGLE_V3 = (
+    "If you sign in with Google, we keep your Google account's id and email, to know it's you, "
+    "and nothing else from Google. "
+)
+
+CURRENT_V4 = dataclasses.replace(
+    CURRENT_V3,
+    version="4",
+    reviewed=False,
+    what_we_store=CURRENT_V3.what_we_store.replace(
+        _GOOGLE_V3,
+        "If you sign in with Google, Google learns that you use Scope. We keep your Google "
+        "account's id and email, for signing in and for recovery only, and nothing else from "
+        "Google. If you sign up with Google, its email is your recovery email. ",
+    ),
+)
+"""Version 4: version 3 with the Google sentence made exact: Google learns that he uses Scope,
+and Scope keeps the Google id and email for signing in and recovery only; a Google sign-up's
+email is its recovery email. Every other sentence is version 3's, word for word. A draft, not in
+force, until the switch-on makes it the text in force, reviewed."""
+
+
 class _Reviewable(Protocol):
     """A consent wording with a version and whether it has been reviewed."""
 
