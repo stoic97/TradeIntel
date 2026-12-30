@@ -340,6 +340,17 @@ def note_sync_failed(sess: Session, trader: m.Trader, broker: str, kind: str, at
     sess.flush()
 
 
+def note_fetched_from(sess: Session, trader: m.Trader, broker: str, day: str) -> None:
+    """Keep the earliest India day (YYYY-MM-DD) a fetch brought a trade for: never moved later
+    by a fetch that starts after it. Caller commits."""
+    row = _row(sess, trader, broker)
+    if row is None:
+        return
+    if row.fetched_from is None or day < row.fetched_from:
+        row.fetched_from = day
+        sess.flush()
+
+
 def live_account(sess: Session, trader: m.Trader, broker: str) -> str | None:
     """The broker's id for the account connected for him now, with a key kept that has not
     ended; None when there is no such connection. Used to say "already connected" before
