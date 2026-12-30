@@ -11,12 +11,13 @@ Every figure below was worked by hand before the run. A rupee figure is cut towa
     57.00: gross +500 each), on 30 Sep, 1 Oct and 2 Oct 2024. The two from 1 Oct are priced at
     55.595178 each (worked by hand in tests/unit/charges/test_charges_switched_on.py):
 
-      charges      2 x 55.595178                 = 111.190356, printed  ₹111
+      before them  3 x 500                       = 1,500.00, printed +₹1,500
+      charges      2 x 55.595178                 = 111.190356
       the result   1,500 - 111.190356            = 1,388.809644, printed +₹1,388
-      before them  the result plus the charges, both as printed: 1,388 + 111 = +₹1,499
+      the charges as the charges page prints them, before less after: 1,500 - 1,388 = ₹112
       the result is a gain, so no "of every 100 rupees you lost".
 
-    Home's tile: "Charges took ₹111 of your +₹1,388 result ›".
+    Home's tile: "Charges took ₹112 of your +₹1,388 result ›".
 
 [B] Paise, held past the day and closed the same day (no charges):
 
@@ -210,9 +211,9 @@ def test_a_charged_record_reads_before_charges_and_charges_to_the_result(charged
     said = words(money)
     assert re.findall(r'data-money="([^"]+)"', money) == ["before", "charges", "result"]
     # [A], by hand
-    assert "Charges took ₹111. Before them, your trades made ₹1,499." in said
+    assert "Charges took ₹112. Before them, your trades made ₹1,500." in said
     assert re.search(
-        r"Before charges \+₹1,499 Charges, calculated −₹111 Your result \+₹1,388", said
+        r"Before charges \+₹1,500 Charges, calculated −₹112 Your result \+₹1,388", said
     ), said
     assert '<details class="home-charges">' not in html  # the old pill above the result is gone
 
@@ -453,7 +454,7 @@ def test_homes_money_tile_is_one_line_that_opens_where_the_money_went(charged):
     tile = re.search(r'<a class="hs-spot[^"]*" href="([^"]+)">(.*?)</a>', html, re.S)
     assert tile is not None
     assert tile[1] == "/mirror#money"
-    assert words(tile[2]) == "Charges took ₹111 of your +₹1,388 result ›"  # [A]
+    assert words(tile[2]) == "Charges took ₹112 of your +₹1,388 result ›"  # [A]
     assert "hs-wf" not in html  # the money trio is said once, on Scope
 
 

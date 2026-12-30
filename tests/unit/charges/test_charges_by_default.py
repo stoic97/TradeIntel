@@ -156,12 +156,13 @@ def test_the_before_charges_figure_is_one_tap_from_the_headline(client, path):
 
 @pytest.mark.parametrize("path", ["/", "/mirror"])
 def test_the_before_charges_figure_is_the_files_own_to_the_rupee(client, path):
-    """Trade B alone: 300 in the file, 243.388634 after charges of 56.611366. The printed parts,
-    243 and 56, add up to 299; the figure before charges is still the file's 300."""
+    """Trade B alone: 300 in the file, 243.388634 after charges of 56.611366. The charges are
+    printed as the charges page prints them, before less after, each cut: 300 - 243 =
+    57, so the printed parts, 243 and 57, add up to the file's 300."""
     rows = (_row("2024-10-01", "11:00:00", "BUY", 60), _row("2024-10-01", "11:30:00", "SELL", 63))
     send_file(client, ("\n".join((HEADER, *rows)) + "\n").encode())
     page = get(client, path)
-    assert "Charges (calculated, not from your broker): ₹56." in said(page)
+    assert "Charges (calculated, not from your broker): ₹57." in said(page)
     assert "Before charges: +₹300." in before_tap(page)
 
 
