@@ -5,8 +5,11 @@ charges) in plain Python with ``Decimal`` and ``Fraction``. It reads definitions
 imports nothing from ``services``. Three things are held here:
 
 1. the oracle equals the arithmetic written out by hand in ``tests/fixtures/oracle``;
-2. production equals the oracle, to the paisa (a made-money rate and the break-even rate to
-   the tenth, as printed);
+2. production equals the oracle: the whole-record rupee figures (gross, charges, net, best and
+   worst trade) as Home's tiles print them, to the rupee, half away from zero, and the trade and
+   trading-day counts, all read from Home's own producer (``home_numbers.numbers``); the rest to
+   the paisa, a made-money rate and the break-even rate to the tenth. Not compared, for want of
+   a producer that returns them on their own: the same-day gross and charges;
 3. the oracle imports no production code, and no shared helper.
 
 A disagreement in (2) is a finding. It is raised, never made to go away by loosening a case.
@@ -22,6 +25,9 @@ from pathlib import Path
 
 import pytest
 
+from services.production.api import home_numbers as hn
+from services.production.api import scope_map as sm
+from services.production.charges import waterfall as W
 from services.production.mirror import metrics as mx
 from tests.oracle import headline
 
@@ -61,27 +67,45 @@ def _trips(trades: list[dict]) -> list[mx.Trip]:
     return mx.load_trips(rows)
 
 
+def _tiles(trades: list[dict], trips: list[mx.Trip]) -> dict:
+    """Home's own tiles for this record, by label: the producer for the whole-record figures
+    (trades, trading days, gross, charges, net, best and worst trade). Each trade's charges are
+    given as the file states them, so the charges code prices nothing here."""
+    entries = [
+        W.TripCharge(
+            trip_id=t["id"],
+            trading_day=t["entry"][:10],
+            gross=Decimal(t["gross"]),
+            source="tradebook",
+            components={"own": Decimal(t["charges"])},
+        )
+        for t in trades
+    ]
+    wf = W.build(entries, trips)
+    shown = hn.numbers(trips, sm.trade_nets(trips), wf, gross_only=False)
+    return {tile["label"]: tile["fig"].value for tile in shown["general"] if tile["fig"]}
+
+
 def _production(trades: list[dict]) -> dict:
-    """The same figures read from production, in the oracle's shape."""
+    """The same figures read from production, in the oracle's shape. The whole-record figures come
+    from Home's tiles (``hn.numbers``), printed to the rupee; the rest from the metrics
+    functions Home reads. Left out, for want of a producer that returns them on their own: the
+    same-day gross and charges."""
     trips = _trips(trades)
+    tiles = _tiles(trades, trips)
     same = mx.same_day_trips(trips)
     held = mx.held_past_day(trips)
+    found = mx.money_found(trips)
     strike, even, fall = mx.strike_rate(same), mx.break_even(same), mx.fall_from_peak(trips)
-    gross = sum((t.gross for t in trips), Decimal(0))
-    net = sum((t.net for t in trips), Decimal(0))
-    s_gross = sum((t.gross for t in same), Decimal(0))
-    s_net = sum((t.net for t in same), Decimal(0))
     return {
-        "trades": len(trips),
-        "same_day": len(same),
+        "trades": tiles["Total trades"],
+        "same_day": found.same_day_count,
         "held": held.count,
-        "trading_days": len({t.trading_day for t in trips}),
-        "gross": _paisa(gross),
-        "charges": _paisa(gross - net),
-        "net": _paisa(net),
-        "same_day_gross": _paisa(s_gross),
-        "same_day_charges": _paisa(s_gross - s_net),
-        "same_day_net": _paisa(s_net),
+        "trading_days": tiles["Trading days"],
+        "gross": str(tiles["Gross P&L"]),
+        "charges": str(-tiles["Charges"]),
+        "net": str(tiles["Net P&L"]),
+        "same_day_net": _paisa(found.same_day_net),
         "held_net": _paisa(held.net),
         "winners": strike.wins,
         "losers": strike.losses,
@@ -90,8 +114,8 @@ def _production(trades: list[dict]) -> dict:
         "average_winner": _paisa(even.average_winner),
         "average_loser": _paisa(even.average_loser),
         "break_even_of_100": _tenth(even.percent),
-        "best_trade": _paisa(max(t.net for t in trips)),
-        "worst_trade": _paisa(min(t.net for t in trips)),
+        "best_trade": str(tiles["Best trade"]),
+        "worst_trade": str(tiles["Worst trade"]),
         "drop": {
             "amount": _paisa(fall.amount),
             "from": fall.from_day,
@@ -102,10 +126,35 @@ def _production(trades: list[dict]) -> dict:
     }
 
 
+def _theirs(trades: list[dict]) -> dict:
+    """The oracle's figures, with the rupee figures as a page prints them."""
+    return {
+        **{k: v for k, v in headline.figures(trades).items() if k not in SAME_DAY_MONEY},
+        **headline.printed(trades),
+    }
+
+
+# F5: Home's Best trade and Worst trade tiles print a trade as its step on the day's running result,
+# each as printed (``scope_map.trade_nets``), so two trades of -2.25 print -2 and -3. The definitions
+# say each printed figure is rounded once (comment 19424), which prints each -2. The definitions do
+# not name the step rule for a single trade, so which is right is the founder's ruling. The two
+# figures are left out of the comparisons below and shown in the expected failure at the end.
+PRINTED_AS_A_STEP = ("best_trade", "worst_trade")
+
+# The oracle's same-day gross and charges have no producer to compare with (see ``_production``).
+SAME_DAY_MONEY = {"same_day_gross", "same_day_charges"}
+
+
 @pytest.mark.parametrize("name", NAMES)
 def test_the_oracle_equals_the_arithmetic_worked_by_hand(name):
     case = CASES["cases"][name]
     assert headline.figures(case["trades"]) == case["expected"]
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_the_printed_rupee_figures_equal_the_arithmetic_worked_by_hand(name):
+    case = CASES["cases"][name]
+    assert headline.printed(case["trades"]) == case["printed"]
 
 
 # Disagreements found, each a bug to raise and link on the ticket (a finding is never made to go
@@ -123,8 +172,8 @@ FINDINGS = {
 def test_production_equals_the_oracle(name):
     trades = CASES["cases"][name]["trades"]
     left_out = {figure for case, figure in FINDINGS if case == name}
-    ours, theirs = _production(trades), headline.figures(trades)
-    for figure in left_out:
+    ours, theirs = _production(trades), _theirs(trades)
+    for figure in (*left_out, *PRINTED_AS_A_STEP):
         ours.pop(figure), theirs.pop(figure)
     assert ours == theirs
 
@@ -133,7 +182,7 @@ def test_production_equals_the_oracle(name):
 @pytest.mark.xfail(strict=True, reason="finding F1: no average win or loss with one side empty")
 def test_a_finding_until_it_is_fixed(name, figure):
     trades = CASES["cases"][name]["trades"]
-    assert _production(trades)[figure] == headline.figures(trades)[figure]
+    assert _production(trades)[figure] == _theirs(trades)[figure]
 
 
 def test_the_oracle_imports_no_production_code_and_no_shared_helper():
@@ -188,10 +237,32 @@ def test_production_equals_the_oracle_on_generated_books():
     @settings(max_examples=300, deadline=None, suppress_health_check=list(HealthCheck))
     @given(_books())
     def check(trades):
-        ours, theirs = _production(trades), headline.figures(trades)
+        ours, theirs = _production(trades), _theirs(trades)
+        for figure in PRINTED_AS_A_STEP:  # F5
+            ours.pop(figure), theirs.pop(figure)
         if not (ours["winners"] and ours["losers"]):  # F1
             for figure in ("average_winner", "average_loser"):
                 ours.pop(figure), theirs.pop(figure)
         assert ours == theirs
 
     check()
+
+
+# Two losing trades of -2.25 on one day: each prints -2 on its own, -2 and -3 as steps of the day.
+TWO_LOSSES_ONE_DAY = [
+    {
+        "id": f"X{n}",
+        "entry": f"2026-11-02T{9 + n}:00:00+05:30",
+        "exit": f"2026-11-02T{9 + n}:01:00+05:30",
+        "gross": "0",
+        "charges": "2.25",
+    }
+    for n in (1, 2)
+]
+
+
+@pytest.mark.xfail(strict=True, reason="finding F5: Worst trade prints its step on the day")
+def test_f5_a_trade_prints_its_own_rounding_not_its_step_on_the_day():
+    assert (
+        _production(TWO_LOSSES_ONE_DAY)["worst_trade"] == _theirs(TWO_LOSSES_ONE_DAY)["worst_trade"]
+    )
