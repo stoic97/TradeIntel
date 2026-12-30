@@ -17,6 +17,7 @@ from services.production.api import formatting
 from services.production.api import glossary as GL
 from services.production.api import scope_map as SM
 from services.production.api.app import create_app
+from tests.helpers.hub_answers import hub_of
 from tests.unit.api import figure_pages as P
 
 PAGES = (
@@ -85,7 +86,10 @@ def test_the_math_page_has_its_new_title():
 
 
 def test_the_hub_says_it_the_same_way(client):
-    text = words(client.get("/mirror").text)
+    # Moved by hand (Scope's first page as one story, 26 Dec 2026): the chapters' answers left
+    # Scope home; they are read on the same record (tests/helpers/hub_answers.hub_of).
+    assert client.get("/mirror").status_code == 200
+    text = words(hub_of("visitor"))
     assert re.search(r"\d+ of 100 same-day trades made money\.", text)
 
 

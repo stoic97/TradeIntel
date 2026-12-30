@@ -12,7 +12,9 @@ records why, as it does for a file. Nothing is dropped here.
 
 Field by field, from Dhan's Trade History response (docs, read 18 Dec 2026):
 
-- Date, Time: ``exchangeTime``, "YYYY-MM-DD HH:MM:SS", taken as IST like the export's times.
+- Date, Time: ``exchangeTime``, "YYYY-MM-DDTHH:MM:SS" as Dhan's live answer writes it (its docs
+  show a space there, and that is read too), taken as IST like the export's times. Its
+  ``createTime`` and ``updateTime`` come back "NA".
   Dhan's docs give no zone; this is an assumption, to be checked on a consenting live account.
 - Name: for an option, ``customSymbol`` when it is already "SYMBOL DD MON STRIKE CALL|PUT", as the
   export writes it; otherwise built from its first word, ``drvExpiryDate``, ``drvStrikePrice`` and
@@ -118,8 +120,16 @@ def _charges(trade: dict) -> list[str]:
 
 
 def _row(trade: dict) -> list[str]:
-    stamp = _text(trade.get("exchangeTime")) or _text(trade.get("updateTime"))
-    day, _, clock = stamp.partition(" ")
+    stamp = next(
+        (
+            s
+            for s in (_text(trade.get(f)) for f in ("exchangeTime", "updateTime"))
+            if s and s != "NA"
+        ),
+        "",
+    )
+    # Dhan's live answer writes "YYYY-MM-DDTHH:MM:SS"; its docs show a space. Both are read.
+    day, clock = stamp[:10], stamp[11:]
     segment = _text(trade.get("exchangeSegment"))
     exchange, label = _SEGMENTS.get(segment, (segment.split("_")[0], segment))
     quantity = _number(trade.get("tradedQuantity"))

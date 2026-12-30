@@ -205,7 +205,9 @@ def test_what_we_read_says_the_charges_were_calculated(client, engine):
 #   sell: exchange 2.3826, SEBI 0.0057, CTT 2.85, brokerage 20, GST 3.60
 #         + 0.18 x (2.3826 + 0.0057) = 0.429894                          -> 29.268194
 #   one trade 26.326984 + 29.268194 = 55.595178; two trades = 111.190356.
-# The trade of 30 Sep adds nothing. The page shows whole rupees, cut toward zero: 111.
+# The trade of 30 Sep adds nothing. The page prints them as its result before less after,
+# each cut toward zero: 3 x 500 = +1,500, less 1,500 - 111.190356 = 1,388.809644 cut to
+# +1,388, is 112.
 TWO_TRADES_CHARGES = Decimal("111.190356")
 
 
@@ -228,7 +230,7 @@ def test_the_two_priced_trades_carry_the_charges_worked_by_hand(client, engine):
 
 def test_home_says_the_signed_sentences_and_the_hand_worked_rupees(client):
     seen = _home_as_read(client, FILE)
-    assert "Charges (calculated, not from your broker): ₹111." in seen
+    assert "Charges (calculated, not from your broker): ₹112." in seen
     # Reworded by TICKET-1205 from the signed "has no charges counted"; for D9 on that ticket.
     assert (
         "1 trade is before 01 Oct 2024, so its charges aren't included: the rates start that day."

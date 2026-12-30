@@ -79,13 +79,17 @@ def _printed(trips: list[mx.Trip], nets: dict[str, Decimal] | None) -> dict[str,
 
 
 def _rows(
-    groups: Sequence[tuple[str, list[mx.Trip], str | None]], printed: dict[str, Decimal]
+    groups: Sequence[tuple[str, list[mx.Trip], str | None]],
+    printed: dict[str, Decimal],
+    nets: Sequence[Decimal] | None = None,
 ) -> list[dict]:
     """A row per group: its trades, its win rate from MINIMUM wins and losses, its result, and its
     bar,
     scaled to the largest result among the rows so each fills its half of the track. A row's
-    result is the total of the trades it opens, each as printed (``SM.printed_sum``)."""
-    nets = [SM.printed_sum(trips, printed) for _, trips, _ in groups]
+    result is the total of the trades it opens, each as printed (``SM.printed_sum``), unless the
+    caller gives the rows' results as parts of a whole (``nets``)."""
+    if nets is None:
+        nets = [SM.printed_sum(trips, printed) for _, trips, _ in groups]
     scale = max((abs(n) for n in nets), default=Decimal(0))
     rows = []
     for (name, trips, href), net in zip(groups, nets, strict=True):
@@ -628,6 +632,15 @@ def worst_books(trips: list[mx.Trip], nets: dict[str, Decimal] | None = None) ->
     }
 
 
+def day_trades_title() -> str:
+    """The groups of days' heading, in what the record counts: "Your days by how many trades
+    you took", or, where each line is one contract's whole day, how many contracts he traded
+    (a day's count of contract-days is its count of contracts)."""
+    if units.current() == units.CONTRACT_DAY:
+        return "Your days by how many contracts you traded"
+    return "Your days by how many trades you took"
+
+
 def day_trades(trips: list[mx.Trip], nets: dict[str, Decimal] | None = None) -> dict:
     """Your days by how many trades you took: his days in thirds at his own cut points, and for
     each third its days, trades, result and how many of a hundred days made money. A result is
@@ -652,7 +665,7 @@ def day_trades(trips: list[mx.Trip], nets: dict[str, Decimal] | None = None) -> 
                 "href": _trades(day_trades=value),
             }
         )
-    return {"thirds": out, "minimum": MINIMUM}
+    return {"thirds": out, "minimum": MINIMUM, "title": day_trades_title()}
 
 
 def _split(
@@ -716,8 +729,11 @@ def overnight(
         (label, ts, _trades(overnight=v))
         for (_, v, label), ts in zip(TL.OVERNIGHTS, (held, mx.same_day_trips(trips)), strict=True)
     ]
+    # The two parts of the result, as Scope home's Where the money went prints them and as their
+    # lists total (trade_list.held_parts): they add up to the result to the rupee.
+    parts = TL.held_parts(trips)
     return {
-        "rows": _rows(groups, _printed(trips, nets)),
+        "rows": _rows(groups, _printed(trips, nets), [parts[v] for _, v, _ in TL.OVERNIGHTS]),
         "held": len(held),
         "whole": whole if whole is not None and whole > len(held) else None,
         "longest": (longest.exit_ts.date() - longest.entry_ts.date()).days if longest else None,

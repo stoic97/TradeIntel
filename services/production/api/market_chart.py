@@ -7,7 +7,7 @@ and exit minutes (not at his option's price), numbered in entry order across the
 day. A position opened on an earlier day and closed this one is marked and listed apart, unnumbered,
 so the numbers run 1 to the page's "N trades opened this day". Under
 each trade go the figures 999 stored, never worked out here: how far the market went his way, how
-far against him, and what he took, in points.
+far against him, and what he took, in points and in rupees (the trade's own net).
 
 * **One chart per underlying** he opened a trade on that day; with more than one, chips pick it
   (``?u=<underlying>#chart``), the underlying with the most trades first.
@@ -30,6 +30,7 @@ from typing import Any
 from markupsafe import Markup
 
 from services.production.api import charts, formatting
+from services.production.api import scope_map as SM
 from services.production.api.figures import Figure
 from services.production.market import sync
 from services.production.prices import layer
@@ -104,6 +105,7 @@ class Row:
     way: Decimal | None = None
     against: Decimal | None = None
     took: Decimal | None = None
+    result: Decimal | None = None  # the trade's net, in rupees: what he made, beside the points
     reason: str | None = None
     entry_close: Decimal | None = None
     exit_close: Decimal | None = None
@@ -160,9 +162,16 @@ def build(
     legs: dict[str, tuple[str | None, str | None]],
     figures: dict,
     chosen: str | None,
+    nets: dict[str, Decimal] | None = None,
 ) -> dict | None:
-    """Everything the chart section draws. None when no trade that day has an underlying."""
+    """Everything the chart section draws. None when no trade that day has an underlying.
+
+    ``nets`` is the record's trade figures as every page prints them (``scope_map.trade_nets``
+    over the whole record): a row's Result is that figure, so it matches the day's trade list.
+    Left out, it is worked from ``trips``, which is the whole record only when the caller has
+    passed every trade of the day."""
     iso = day.isoformat()
+    nets = SM.trade_nets(trips) if nets is None else nets
     opened = sorted(
         (t for t in trips if t.trading_day == iso), key=lambda t: (t.entry_ts, t.trip_id)
     )
@@ -219,6 +228,7 @@ def build(
                 way=_decimal(getattr(fig, "way", None)),
                 against=_decimal(getattr(fig, "against", None)),
                 took=_decimal(getattr(fig, "took", None)),
+                result=nets[t.trip_id],
                 reason=getattr(fig, "reason", None),
             )
         )
@@ -296,6 +306,7 @@ def build(
                 _points(r.way),
                 _points(r.against),
                 _points(r.took),
+                Figure(r.result, "rupees"),
             )
             for r in rows
             if r.underlying == shown and r.reason != CRUDE_MONTH_REASON
@@ -309,6 +320,7 @@ def build(
             "Went your way",
             "Against you",
             "You took",
+            "Result",
         ),
         caption=f"{shown}, your trades on the chart, in points",
     )

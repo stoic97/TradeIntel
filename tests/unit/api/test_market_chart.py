@@ -307,6 +307,115 @@ def test_under_each_trade_the_stored_figures_or_the_stored_reason(client, monkey
     assert "waiting for this day's data" in said
 
 
+def test_the_row_that_says_you_took_n_pts_also_says_the_trades_result(client):
+    """TICKET-1355 gate 1 (TICKET-1312 gate line 2: MAE and MFE "beside its result").
+
+    t1 is fixed above: net +500 rupees, and the worker stored 21 points taken. By hand, the row
+    reads "You took 21 pts" and then the trade's own result, +₹500: the rupees he made, which is
+    not the 21 points and is not worked out from them. t2 and t3 have a stored reason instead of
+    figures, so they say no "You took" and no result."""
+    html = client.get(f"/mirror/day/{MON}").text
+    said = text(section(html))
+    assert "You took 21 pts · Result +₹500" in said
+    assert said.count("You took 21 pts") == 1 and said.count("Result +₹") == 1
+    table = text(html.split('class="table ch-table"')[1].split("</table>")[0])
+    assert re.search(r"You took Result", table)
+    assert "21 +₹500" in table  # t1's own row: points taken, then its result
+
+
+class _NoBars:
+    """A price layer with an underlying for every trade and no bars: the rows still list."""
+
+    def underlying_of(self, exchange, symbol):
+        return "NIFTY"
+
+    def series(self, underlying):
+        return None
+
+
+def test_each_rows_result_is_the_one_figure_the_day_pages_trade_list_prints():
+    """TICKET-1355, rikk's review of #581: a row's Result is ``scope_map.trade_nets``, not the
+    raw net, so it matches the day's trade list to the rupee.
+
+    Two trades closed one day, each net +100.60 (so a day of +201.20). By hand, the way every
+    page prints a day: the running result after the first is 100.60, printed ₹100; after the
+    second 201.20, printed ₹201; a trade is the step between them. So the first trade prints
+    +₹100 and the second +₹101 (the day's two trades add up to the day's +₹201). The second
+    trade's own net, 100.60, would print +₹100 and the pair would add to +₹200."""
+    from services.production.api import scope_map as SM
+    from services.production.mirror import metrics as mx
+    from services.shared.schemas import scope_v1 as s
+
+    def trip(tid, closed_at):
+        line = mx.TradeLine(
+            "NIFTY", "OPT", "Buy", 75, Decimal(100), Decimal(100), Decimal("100.60")
+        )
+        return mx.Trip(
+            trip_id=tid,
+            symbol="NIFTY",
+            trading_day=MON.isoformat(),
+            entry_ts=at(MON, 9, 20),
+            exit_ts=closed_at,
+            holding_seconds=int((closed_at - at(MON, 9, 20)).total_seconds()),
+            net=Decimal("100.60"),
+            lots=1,
+            risk_unit_source=s.RiskUnitSourceV1.PREMIUM_PAID,
+            is_option=True,
+            lines=(line,),
+        )
+
+    trips = [trip("a", at(MON, 9, 40)), trip("b", at(MON, 10, 10))]
+    legs = {t.trip_id: ("NSE", "NIFTY") for t in trips}
+    view = DC.build(_NoBars(), MON, trips, legs, {}, None)
+    nets = SM.trade_nets(trips)
+    assert nets == {"a": Decimal(100), "b": Decimal(101)}  # worked by hand above
+    assert {r.trip_id: r.result for r in view["rows"]} == nets
+
+
+def test_the_day_page_prints_the_figure_every_other_page_prints(client, monkeypatch):
+    """The page's Result is read from the record's shared figures (``context["printed"]``), not
+    from each trade's net. Those figures are replaced here by net + 7 for every trade, so t1
+    (net +500) must print +₹507 and not +₹500."""
+    from services.production.api import scope_map as SM
+
+    real = SM.trade_nets
+    monkeypatch.setattr(SM, "trade_nets", lambda trips: {k: v + 7 for k, v in real(trips).items()})
+    said = text(section(client.get(f"/mirror/day/{MON}").text))
+    assert "You took 21 pts · Result +₹507" in said
+
+
+def test_the_held_list_says_you_took_n_pts_and_its_result_too(client):
+    """TICKET-1355: the list of positions opened on an earlier day carries the Result as well.
+
+    t0 is fixed above: opened 27 Feb, closed this Monday at 09:30, net -50 rupees. It is the
+    only trade of its day (27 Feb), so the day printed is -50 and the trade prints -50 (the
+    step from 0 to -50). Given a stored 6 points taken, its row, under "Closed this day, opened
+    on an earlier day:", must read "You took 6 pts · Result −₹50"."""
+    import os
+
+    from services.production.db import models as m
+
+    engine = make_engine(os.environ["SCOPE_DB"])
+    with make_session(engine) as sess:
+        import_id = sess.query(m.Trip.import_id).filter_by(trip_id="t0").scalar()
+        sess.add(
+            m.BarTradeFigure(
+                import_id=import_id,
+                trip_id="t0",
+                underlying="NIFTY",
+                way="10",
+                against="4",
+                took="6",
+                reason=None,
+                short=False,
+            )
+        )
+        sess.commit()
+    said = text(section(client.get(f"/mirror/day/{MON}").text))
+    held = said.split("Closed this day, opened on an earlier day:")[1]
+    assert "You took 6 pts · Result −₹50" in held
+
+
 def test_crude_on_another_months_contract_is_shown_unmarked_and_counted(client):
     html = client.get(f"/mirror/day/{MON}?u=CRUDEOIL").text
     said = text(html)

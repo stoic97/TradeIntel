@@ -896,7 +896,8 @@ VIEW_FIELDS: dict[str, frozenset[str]] = {
     "process:sizing": _0,
     "process:size-after": _T,
     "process:drawdown": _0,
-    "process:day-control": _0,
+    "process:day-control": _T,  # "down … at some point" is the order of trades within a day
+    "process:usual-losing-day": _0,  # each losing day's total: no time needed
     "process:consistency": _0,
     "process:execution": _T,  # kept points need the hold (45 minutes or more)
     "process:market": _0,
@@ -933,6 +934,10 @@ def missing_for(view: str, missing: frozenset[str]) -> list[str]:
 def missing_words(fields) -> str:
     """ "Not in your file: trade times" (two fields joined by "and")."""
     return f"{NOT_IN_FILE}: " + " and ".join(FIELD_WORDS[f] for f in fields)
+
+
+NO_TIMES_STATE = {"state": "no-times", "missing": missing_words([TIMES])}
+"""The no-times state (scope/_state.html), for a block or a part of a page that needs times."""
 
 
 def short_words(fields) -> str:

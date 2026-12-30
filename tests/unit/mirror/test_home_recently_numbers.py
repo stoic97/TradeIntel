@@ -16,7 +16,7 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 
-from services.production.api import formatting
+from services.production.api import charges_view, formatting
 from services.production.api import scope_facts as SF
 from services.production.api import scope_map as SM
 from services.production.api import trade_list as TL
@@ -131,15 +131,17 @@ def test_total_trades_is_the_count_of_the_list_it_opens():
     assert tile["fig"].value == 5 and opened(tile["href"])[0] == 5
 
 
-def test_gross_less_charges_is_net_exactly_and_charges_are_cut_once():
+def test_gross_less_charges_is_net_exactly_and_charges_are_the_charges_pages():
+    # By hand: net -1.40, cut -1; charges 20.30 + 15.40 + 12.65 + 9.99 = 58.34; before charges
+    # -1.40 + 58.34 = 56.94, cut 56. The charges as the charges page prints them: 56 - (-1) = 57.
     nums = _nums()
     gross, charges, net = (_tile(nums, k)["fig"].value for k in ("Gross P&L", "Charges", "Net P&L"))
-    assert (gross, charges, net) == (57, -58, -1)
+    assert (gross, charges, net) == (56, -57, -1)
     assert gross + charges == net
-    # The charges tile opens Where the money went, whose steps add up to the same charges.
+    # The charges tile opens Where the money went, which prints the same charges in all.
     assert _tile(nums, "Charges")["href"].startswith("/mirror/fact/charges")
     wf = waterfall.build(ENTRIES, FIG)
-    assert formatting.whole(sum((s.amount for s in wf.steps), D(0))) == 58
+    assert charges_view.view(wf, {"trips": FIG})["total"] == 57
 
 
 def test_a_trade_without_charges_is_named_under_the_charges_tile():
@@ -506,6 +508,9 @@ SIGNED = [
     "Gross P&L #",
     "Charges #",
     "= Net P&L #",
+    # New with Scope's first page as one story (26 Dec 2026), for D9: the money tile is one
+    # line that opens Where the money went.
+    "Charges took # of your # result ›",
     "Show all numbers",
     "Show fewer",
     "Before charges: your file has no charges column",

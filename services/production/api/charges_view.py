@@ -10,8 +10,8 @@ Decided here:
   charges, and the average trade paid ₹C in charges.") shows only
   with 30 or more trades in the waterfall (``mx.CLOCK_MINIMUM_TRADES``, the report's own
   minimum). Both figures are over the same trades, the waterfall's: its charges over its
-  trades, and ``mx.break_even``'s average winner over those trades. A trade left out of the
-  waterfall is in neither.
+  trades, and ``mx.break_even``'s average winner over those trades. A trade with no charge
+  of its own is in neither, though Before and After charges count it.
 * **Every printed rupee is rounded once, here** (``printed``): Before and After charges are cut
   as every rupee figure is, the charges in all is their difference, and the charge lines are
   that total shared out (``formatting.printed_parts``), so Before charges and every line come
@@ -41,6 +41,18 @@ CHART_W, CHART_H, LEFT, RIGHT, TOP, BOTTOM = 358, 220, 6, 58, 10, 210
 
 def step_href(key: str) -> str:
     return S.see_all_href(KEY, charge=key)
+
+
+def between(before, after) -> Decimal:
+    """The charges as printed between a result before them and after them: each cut once, the
+    charges their difference. The one rule every page that prints them reads."""
+    return Decimal(formatting.whole(before)) - Decimal(formatting.whole(after))
+
+
+def ends(wf: W.Waterfall) -> tuple[Decimal, Decimal, Decimal]:
+    """Before charges, the charges in all and After charges as printed (``between``)."""
+    after = Decimal(formatting.whole(wf.after))
+    return after + between(wf.before, wf.after), between(wf.before, wf.after), after
 
 
 def printed(wf: W.Waterfall) -> list[Decimal]:
@@ -141,5 +153,5 @@ def view(wf: W.Waterfall, ctx: dict) -> dict:
         "all_href": S.see_all_href(KEY),
         "drag": cost_drag(wf),
         "charged": wf.charges,
-        "total": -sum(stepped, Decimal(0)),  # Before less After, as printed
+        "total": ends(wf)[1],  # Before less After, as printed
     }
