@@ -118,6 +118,17 @@ def missing_item(g: Group, fields: list[str]) -> dict:
     }
 
 
+def _hint(screen: H.Screen, missing) -> str:
+    """The wedge's hint: the screen's title and its blocks, leaving off any that reads a field
+    this record lacks (the screen itself says the missing state in that block's place)."""
+    shown = [
+        b.title
+        for b in screen.blocks
+        if not (missing and SM.missing_for(f"block:{b.key}", missing))
+    ]
+    return f"{screen.hero.title}: " + ", ".join(shown)
+
+
 def hero_item(g: Group, screen: H.Screen, earlier=None, missing=frozenset()) -> dict:
     """A hero group's wedge from the screen its hero page renders: the aha's lower side, marked
     when it is a loss. `earlier` gives the earlier reading's blocks, read by the same builder (as
@@ -130,7 +141,7 @@ def hero_item(g: Group, screen: H.Screen, earlier=None, missing=frozenset()) -> 
         "name": g.name,
         "key": hero.key,
         "href": SM.hero_href(hero.key),
-        "hint": f"{hero.title}: " + ", ".join(b.title for b in screen.blocks),
+        "hint": _hint(screen, missing),
         "label": "",
         "phone_label": "",
         "button": hero.title,
@@ -185,7 +196,7 @@ def _mid_sentence(label: str) -> str:
     return label
 
 
-def wins_item(g: Group, screen: H.Screen, book_math: list) -> dict:
+def wins_item(g: Group, screen: H.Screen, book_math: list, missing=frozenset()) -> dict:
     """Wins and losses from the screen its hero page renders: its aha is a book's win rate
     against break-even (the page's bar), printed as the bar writes it ("16 of 100") and marked
     when that book's win rate is under its break-even, on the rates themselves (B2, as
@@ -196,7 +207,7 @@ def wins_item(g: Group, screen: H.Screen, book_math: list) -> dict:
         "name": g.name,
         "key": hero.key,
         "href": SM.hero_href(hero.key),
-        "hint": f"{hero.title}: " + ", ".join(b.title for b in screen.blocks),
+        "hint": _hint(screen, missing),
         "label": "",
         "phone_label": "",
         "button": hero.title,
@@ -281,7 +292,7 @@ def _hero_group(g: Group, record: H.Record, earlier: H.Record | None) -> dict:
     if lacks:
         return missing_item(g, lacks)
     if key == WINS_AND_LOSSES:
-        item = wins_item(g, H.build(key, record, earlier), record.context["book_math"])
+        item = wins_item(g, H.build(key, record, earlier), record.context["book_math"], missing)
         if not item["state"]:
             item["holds"] = holds(record.context["book_math"], item["book"], record.trips)
         return item

@@ -62,6 +62,11 @@
     <p class="mirror">No four of your best days share a book, an hour or a size, and no four of your worst do.</p>
     {%- endif %}
   </section>
+  {%- elif f.no_times %}
+  <section class="ten-days" aria-labelledby="ten-days-title">
+    <h2 class="heading" id="ten-days-title">Your best and worst days</h2>
+    {% with f=no_times_f %}{% include "scope/_state.html" %}{% endwith %}
+  </section>
   {%- elif f.needs_ten %}
   <section class="ten-days" aria-label="The ten days">
     <p class="body-small">The picture of your ten days needs ten trading days. You have <span class="num">{{ Figure(f.days_have, "days")|count }}</span>.</p>
