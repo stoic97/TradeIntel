@@ -35,6 +35,9 @@
     </section>
     {%- endif %}
   </div>
+  {%- if (session or lately) and untimed is defined and untimed %}
+  <p class="hs-id-note hn-untimed"><span class="num">{{ Figure(untimed, "contract-days")|count }}</span> {{ untimed_words }}</p>
+  {%- endif %}
   {%- if week_href %}
   <p class="hn-week"><a class="link hn-week__link" href="{{ week_href }}">Your week ›</a></p>
   {%- endif %}
