@@ -28,8 +28,11 @@ CARDS = (
     (None, "What this page shows, counted trade by trade from the file."),
     ("Under the title", "The figures, and the lines that say what each one counts."),
     (
+        # The Notes button is gone (29 Dec 2026): the card points at the figure's opener. New
+        # words, for D9.
         "How it was counted",
-        "Tap Notes beside the label to read how this page was counted and which file it came from.",
+        "Tap How it's worked under the figure to read how this page was counted. Which file it "
+        "came from is at the page's foot.",
     ),
     ("The trades behind this", "Every trade behind these figures is listed here."),
 )

@@ -39,6 +39,7 @@ from services.production.api import scope_map as SM
 from services.production.api import trade_list as TL
 from services.production.mirror import metrics as mx
 from tests.helpers.math_of_trading import make
+from tests.helpers.openers import split
 from tests.helpers.scope_chapters import IMP, TRIPS
 from tests.helpers.scope_facts import fact_page
 from tests.unit.api.templating import template_env
@@ -122,7 +123,7 @@ def test_it_opens_on_one_aha_the_first_block_that_compares(client):
     assert 'href="#hero-even-1"' in aha
     # The aha is a figure and a sentence from his file (home standard B3): the block's own line,
     # then its "more per winner". By hand: 16 of 100, needs 53, 37 more; ₹4,167 more per winner.
-    assert text(aha) == (
+    assert text(split(aha)[1]) == (  # as it reads closed: its opener taken out
         f"{BOOK}: your win rate against break-even "
         "16 of 100 · needs 53 of 100 · 37 more winners in every 100 "
         "₹4,167 more per winner"

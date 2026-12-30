@@ -257,6 +257,10 @@ def test_every_other_page_is_unchanged_and_still_truly_gross(client, engine, url
             flags=re.DOTALL,
         )
         html = re.sub(r'<div class="scope[^"]*"><svg class="scope__svg".*?</svg>', "", html)
+        # the card's own "How it's worked ›" opener, which explains the figures the file feeds
+        html = re.sub(
+            r'<div class="fx-line" data-fact="charges">.*?</details></div>', "", html, flags=re.S
+        )
         html = re.sub(
             r'<li class="scope__list-row" data-fact="charges".*?</li>', "", html
         )  # under the phone dial

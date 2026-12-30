@@ -157,10 +157,10 @@ def tour(key: str, counted_days: int | None = None) -> tuple[TourCard, ...]:
             "The figures, and the lines that say what each one counts.",
         ),
         TourCard(
-            ".page-notes",
+            ".fx--fact",
             "How it was counted",
-            "Tap Notes beside the label to read how this page was counted and which file it came "
-            "from.",
+            "Tap How it's worked under the figure to read how this page was counted. Which file "
+            "it came from is at the page's foot.",
         ),
         TourCard(
             ".evidence",

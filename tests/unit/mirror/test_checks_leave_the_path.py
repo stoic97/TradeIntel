@@ -1,7 +1,7 @@
 """TICKET-1239: "What we can check" and the factor map leave the trader's path.
 
-They are reached from the info panel (TICKET-1235) of the two report pages that linked to them, and
-from nowhere else in the report. Nothing is deleted: both addresses still answer, and the factor map
+They are reached from the page's own "How this page was worked ›" opener (it took the info panel's
+lines, TICKET-1235) of the two report pages that linked to them, and from nowhere else in the report. Nothing is deleted: both addresses still answer, and the factor map
 stays open to anyone (TICKET-921). The pages the signed screen map will retire are not here: that map
 (TICKET-1219) does not exist yet.
 """
@@ -14,15 +14,15 @@ from pathlib import Path
 import pytest
 
 from services.production.api import scope_map as S
+from tests.helpers.openers import split
 
 TEMPLATES = Path("services/production/api/templates")
 LEFT = ("/eligibility", "/factors")
 """The routes that have left the path. A page the signed map retires is added here."""
 
 LINK = re.compile(r'(?:href|action)="(/eligibility|/factors)["/?#]')
-PANEL = re.compile(r'<details class="page-notes"[^>]*>.*?</div>\s*</details>', re.DOTALL)
 
-# The block a fact page fills inside its info panel (scope/fact.html).
+# The block a fact page fills inside its own opener (scope/fact.html).
 IN_THE_PANEL = re.compile(r"{% block came_from %}.*?{% endblock %}", re.DOTALL)
 
 OWN_PAGES = {"eligibility.html", "eligibility_unreadable.html", "factors.html"}
@@ -36,7 +36,7 @@ WHERE = {
 }
 
 
-def test_no_template_links_to_a_page_that_left_outside_an_info_panel():
+def test_no_template_links_to_a_page_that_left_outside_the_pages_opener():
     found = {}
     for path in sorted(TEMPLATES.rglob("*.html")):
         name = path.relative_to(TEMPLATES).as_posix()
@@ -62,19 +62,19 @@ def test_that_walk_would_catch_a_link():
 
 
 @pytest.mark.parametrize("url", list(WHERE))
-def test_each_is_one_tap_away_inside_the_panel_in_its_own_words(client, url):
+def test_each_is_one_tap_away_inside_the_pages_opener_in_its_own_words(client, url):
     route, words = WHERE[url]
-    page = client.get(url).text
-    panel = PANEL.search(page).group(0)
+    openers, rest = split(client.get(url).text)
+    panel = next(o for o in openers if 'id="how-this-page-was-worked"' in o)
     assert f'<a class="link" href="{route}">{words}</a>' in panel
-    assert route not in PANEL.sub("", page)
-    what = re.search(r'<p class="page-notes__what[^"]*">(.*?)</p>', panel, re.DOTALL).group(1)
-    assert words.split(",")[0] in what, "the button's line says it is there"
+    assert route not in rest
+    what = re.search(r'<p class="fx__what[^"]*">(.*?)</p>', panel, re.DOTALL).group(1)
+    assert words.split(",")[0] in what, "the opener's first line says it is there"
 
 
-def test_no_report_page_links_to_them_outside_its_panel(client):
+def test_no_report_page_links_to_them_outside_its_opener(client):
     for url in ["/mirror", *REPORT]:
-        rest = PANEL.sub("", client.get(url).text)
+        _, rest = split(client.get(url).text)
         assert LINK.findall(rest) == [], url
 
 
