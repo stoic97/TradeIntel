@@ -33,8 +33,8 @@ alone (every page that writes it) or as ``<path tail>::<argument>`` (one page's)
 not typed in: the tests read them from the templates and the code.
 """
 
-# The definition, producer and sites fields, and the site rule, are the figure register's
-# (TICKET-1443), blended in here.
+# The definition, producer and sites fields, and the site rule, come from the figure
+# register, blended in here.
 from __future__ import annotations
 
 import ast
