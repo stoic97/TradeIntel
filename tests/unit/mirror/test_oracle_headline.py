@@ -135,10 +135,10 @@ def _theirs(trades: list[dict]) -> dict:
 
 
 # F5: Home's Best trade and Worst trade tiles print a trade as its step on the day's running result,
-# each as printed (``scope_map.trade_nets``), so two trades of -2.25 print -2 and -3. The definitions
-# say each printed figure is rounded once (comment 19424), which prints each -2. The definitions do
-# not name the step rule for a single trade, so which is right is the founder's ruling. The two
-# figures are left out of the comparisons below and shown in the expected failure at the end.
+# each as printed (``scope_map.trade_nets``), so two trades of -2.25 print -2 and -3. Ruled on
+# TICKET-1371, comment 19495: a single trade prints its own result rounded once, never the step of
+# running totals, so those two print -2 each. Production does not do this yet and is not fixed here.
+# The two figures are left out of the comparisons below and shown in the expected failure at the end.
 PRINTED_AS_A_STEP = ("best_trade", "worst_trade")
 
 # The oracle's same-day gross and charges have no producer to compare with (see ``_production``).
@@ -261,7 +261,10 @@ TWO_LOSSES_ONE_DAY = [
 ]
 
 
-@pytest.mark.xfail(strict=True, reason="finding F5: Worst trade prints its step on the day")
+@pytest.mark.xfail(
+    strict=True,
+    reason="finding F5 (ruled, comment 19495): Worst trade prints its step on the day, not its own rounding",
+)
 def test_f5_a_trade_prints_its_own_rounding_not_its_step_on_the_day():
     assert (
         _production(TWO_LOSSES_ONE_DAY)["worst_trade"] == _theirs(TWO_LOSSES_ONE_DAY)["worst_trade"]
