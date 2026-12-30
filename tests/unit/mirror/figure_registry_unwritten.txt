@@ -418,7 +418,6 @@ scope/_math_lines.html: Figure(b.trades_percent, "percent")|out_of_a_hundred
 scope/_math_lines.html: Figure(q.losers_percent, "percent")|out_of_a_hundred
 scope/_math_lines.html: Figure(q.winners_percent, "percent")|out_of_a_hundred
 scope/_money_headline.html: Figure(f.found.best_net, "rupees")|rupees
-scope/_money_headline.html: Figure(f.found.same_day_count, unit_noun())|count
 scope/_money_headline.html: Figure(f.found.worst_net, "rupees")|rupees
 scope/_money_per_trade.html: Figure(e.before, "rupees", opens=e.href)|rupees
 scope/_money_per_trade.html: Figure(e.charges, "rupees", opens=e.href)|rupees(signed=false)
@@ -469,7 +468,6 @@ scope/cards/after.html: Figure(30, "minutes")|count
 scope/cards/busiest.html: Figure(days.busiest_trips, unit_noun())|count
 scope/cards/charges.html: Figure(f.left_out, unit_noun())|count
 scope/cards/clock.html: Figure(c.largest.net, "rupees")|rupees
-scope/cards/clock.html: Figure(f.held.count, "positions")|count
 scope/cards/down.html: Figure(after_lots.mean, "lots")|lots if after_lots.mean is not none else "—"
 scope/cards/down.html: Figure(after_strike.rate_percent, "percent")|out_of_a_hundred
 scope/cards/down.html: Figure(days_with_the_condition, "days")|count
@@ -484,21 +482,7 @@ scope/cards/held.html: Figure(f.losers_seconds, "seconds")|hold
 scope/cards/held.html: Figure(f.winners_seconds, "seconds")|hold
 scope/cards/hidden.html: Figure(f.lead.first, "rupees")|rupees_on_a_trade
 scope/cards/hidden.html: Figure(f.lead.second, "rupees")|rupees_on_a_trade
-scope/cards/math.html: Figure(break_even.average_loser, "rupees")|rupees(signed=false)
-scope/cards/math.html: Figure(break_even.average_winner, "rupees")|rupees(signed=false)
-scope/cards/math.html: Figure(break_even.percent, "percent")|out_of_a_hundred_beside(strike.rate_percent)
-scope/cards/math.html: Figure(f.held.count, "positions")|count
-scope/cards/math.html: Figure(holding.losers_median_seconds, "seconds")|minutes
-scope/cards/math.html: Figure(holding.winners_median_seconds, "seconds")|minutes
-scope/cards/math.html: Figure(row.break_even_percent, "percent")|out_of_a_hundred_beside(row.win_percent)
 scope/cards/math.html: Figure(row.trades, unit_noun())|count
-scope/cards/math.html: Figure(row.win_percent, "percent")|out_of_a_hundred_beside(row.break_even_percent)
-scope/cards/math.html: Figure(strike.losses, unit_noun())|count
-scope/cards/math.html: Figure(strike.rate_percent, "percent")|out_of_a_hundred_beside(break_even.percent)
-scope/cards/math.html: Figure(strike.scratches, unit_noun())|count
-scope/cards/math.html: Figure(strike.wins, unit_noun())|count
-scope/cards/money.html: Figure(f.found.same_day_net, "rupees")|rupees
-scope/cards/money.html: Figure(f.held.net, "rupees")|rupees
 scope/cards/money.html: Figure(n, unit_noun())|count
 scope/cards/risk.html: Figure(f.nothing, unit_noun())|count
 scope/cards/risk.html: Figure(f.structure, unit_noun())|count
@@ -563,7 +547,6 @@ scope/facts/before.html: Figure(v.minimum, unit_noun())|count
 scope/facts/best-days.html: Figure(b.trades, unit_noun())|count
 scope/facts/best-days.html: Figure(f.days_have, "days")|count
 scope/facts/best-days.html: Figure(f.trade_count, unit_noun())|count
-scope/facts/charges.html: Figure(f.drag, "rupees")|price
 scope/facts/charges.html: Figure(f.jolt.per_trade, "rupees")|rupees(signed=false)
 scope/facts/charges.html: Figure(f.jolt.trades, unit_noun())|count
 scope/facts/charges.html: Figure(f.jolt.winner, "rupees")|rupees(signed=false)
@@ -572,7 +555,6 @@ scope/facts/charges.html: Figure(r.gap, "rupees")|price
 scope/facts/charges.html: Figure(r.ours, "rupees")|price
 scope/facts/charges.html: Figure(r.stated, "rupees")|price
 scope/facts/charges.html: Figure(r.stepped, "rupees")|rupees
-scope/facts/clock.html: Figure(f.held.count, "positions")|count
 scope/facts/down.html: Figure(two_losses.population, unit_noun())|count
 scope/facts/held.html: Figure(f.minimum, unit_noun())|count
 scope/facts/held.html: Figure(f.untimed, "contract-days")|count
@@ -582,22 +564,13 @@ scope/facts/held.html: Figure(r.rate, "percent")|out_of_a_hundred
 scope/facts/held.html: Figure(r.trades, unit_noun())|count
 scope/facts/held.html: Figure(seconds, "seconds")|hold
 scope/facts/hidden.html: Figure(f.draws, "shuffles")|count
-scope/facts/hidden.html: Figure(f.held.count, "positions")|count
 scope/facts/math.html: Figure(book.top_winners.count, "winners")|count
 scope/facts/math.html: Figure(book.top_winners.winners, "winners")|count
-scope/facts/math.html: Figure(f.held.count, "positions")|count
-scope/facts/math.html: Figure(strike.losses, unit_noun())|count
-scope/facts/math.html: Figure(strike.scratches, unit_noun())|count
-scope/facts/math.html: Figure(strike.wins, unit_noun())|count
 scope/facts/math.html: Figure(w.decided, unit_noun())|count
 scope/facts/money.html: Figure(f.found.best_median_seconds, "seconds")|hold
-scope/facts/money.html: Figure(f.found.same_day_count, unit_noun())|count
-scope/facts/money.html: Figure(f.found.same_day_net, "rupees")|rupees
 scope/facts/money.html: Figure(f.found.top_holding.longest_seconds, "seconds")|hold
 scope/facts/money.html: Figure(f.found.worst_median_loss, "rupees")|rupees(signed=false)
 scope/facts/money.html: Figure(f.found.worst_median_seconds, "seconds")|hold
-scope/facts/money.html: Figure(f.held.count, "positions")|count
-scope/facts/money.html: Figure(f.held.net, "rupees")|rupees
 scope/facts/money.html: Figure(f.trade_count, unit_noun())|count
 scope/facts/money.html: f.found.top_holding.net|figure_whole
 scope/facts/not-told.html: Figure(days.busiest_trips, unit_noun())|count
@@ -715,3 +688,213 @@ year.html: Figure(r.drawdown.days_below, "trading days")|count
 year.html: Figure(r.months_made, "months")|count
 year.html: Figure(r.months_traded, "months")|count
 year.html: Figure(r.trades, unit_noun(), opens=hrefs.all)|count
+services/production/api/after_clicked.py::val
+services/production/api/after_closed.py::f"{formatting.count(v['came_back'])} of {formatting.count(v['losers'])} {units.noun()}"
+services/production/api/before_clicked.py::"—"
+services/production/api/before_clicked.py::f"{rate} of 100 {units.noun()}"
+services/production/api/charges_words.py::n
+services/production/api/charges_words.py::value
+services/production/api/charts.py::d.net
+services/production/api/charts.py::r.net
+services/production/api/charts.py::r.trades
+services/production/api/charts.py::value
+services/production/api/day_chart.py::p.running
+services/production/api/day_chart.py::results[p.trip.trip_id]
+services/production/api/day_chart.py::value
+services/production/api/days_by_result.py::len(b.days)
+services/production/api/formatting.py::value
+services/production/api/heroes.py::_written(v)
+services/production/api/heroes.py::s.net
+services/production/api/heroes.py::s.trades
+services/production/api/heroes.py::seconds
+services/production/api/heroes.py::v
+services/production/api/market_chart.py::r.number
+services/production/api/market_chart.py::r.result
+services/production/api/market_chart.py::value
+services/production/api/numbers.py::"0"
+services/production/api/numbers.py::c.trades
+services/production/api/numbers.py::len(ts)
+services/production/api/numbers.py::rate
+services/production/api/numbers.py::results[(d, h)]
+services/production/api/numbers.py::results[c.period]
+services/production/api/numbers.py::text
+services/production/api/numbers_to_carry.py::value
+services/production/api/peak_fall.py::-amount
+services/production/api/peak_fall.py::fall.days_below
+services/production/api/process.py::value
+services/production/api/scope_facts.py::"no"
+services/production/api/scope_facts.py::"your"
+services/production/api/scope_facts.py::"—"
+services/production/api/scope_facts.py::HLD.view(ctx)["busiest"]["label"]
+services/production/api/scope_facts.py::NOT_TOLD
+services/production/api/scope_facts.py::STK.options(ctx)
+services/production/api/scope_facts.py::_minutes_said(nt.loss_median)
+services/production/api/scope_facts.py::_trades_said(ctx["two_losses"].condition)
+services/production/api/scope_facts.py::_trades_said(len(ctx["size_after"].after_loss))
+services/production/api/scope_facts.py::_trades_said(len(nt.after_loss))
+services/production/api/scope_facts.py::best
+services/production/api/scope_facts.py::busiest["label"]
+services/production/api/scope_facts.py::came
+services/production/api/scope_facts.py::ctx["strike"].rate_percent
+services/production/api/scope_facts.py::d["cumulative"]
+services/production/api/scope_facts.py::d["net"]
+services/production/api/scope_facts.py::days_said
+services/production/api/scope_facts.py::done
+services/production/api/scope_facts.py::f"{_hour_words(lead.largest.hour)} hour"
+services/production/api/scope_facts.py::f"{_plain(best['per_day'])} a day"
+services/production/api/scope_facts.py::f"{_trades_said(days.busiest_trips)}, against your usual {days.normal_day}"
+services/production/api/scope_facts.py::f"{formatting.count(_counted_days(ctx))} days"
+services/production/api/scope_facts.py::f"{formatting.count(abs(n))} points"
+services/production/api/scope_facts.py::f"{formatting.count(ctx['risk'].showable)} of {formatting.count(len(ctx['trips']))} " "trades"
+services/production/api/scope_facts.py::f"{formatting.count(ctx['run'].length)} {units.noun()}"
+services/production/api/scope_facts.py::f"{formatting.count(imp.rows_parsed)} of {formatting.count(imp.rows_in)} rows"
+services/production/api/scope_facts.py::f"{formatting.count(nt.same_after_loss)} of {formatting.count(after_loss)}"
+services/production/api/scope_facts.py::f"{formatting.out_of_a_hundred(ctx['strike'].rate_percent)} {units.noun()}"
+services/production/api/scope_facts.py::f"{share.share_percent}%"
+services/production/api/scope_facts.py::fig["figure"]
+services/production/api/scope_facts.py::figure.value
+services/production/api/scope_facts.py::formatting.count(n)
+services/production/api/scope_facts.py::formatting.count(r.minimum)
+services/production/api/scope_facts.py::formatting.count(v["came_back"])
+services/production/api/scope_facts.py::formatting.out_of_a_hundred(_rate(nt.same_after_loss, after_loss))
+services/production/api/scope_facts.py::formatting.rupees( found.same_day_net if found.same_day_count else ctx["held_past_day"].net )
+services/production/api/scope_facts.py::formatting.rupees(ctx["best_days"].sum)
+services/production/api/scope_facts.py::formatting.rupees(ctx["charges"].charges, signed=False)
+services/production/api/scope_facts.py::formatting.rupees(ctx["worst_days"].sum)
+services/production/api/scope_facts.py::formatting.rupees(r.then_net)
+services/production/api/scope_facts.py::formatting.rupees(share.total)
+services/production/api/scope_facts.py::g["mean"]
+services/production/api/scope_facts.py::g["median"]
+services/production/api/scope_facts.py::hour
+services/production/api/scope_facts.py::item["figure"]
+services/production/api/scope_facts.py::lead.value
+services/production/api/scope_facts.py::len(worst.days)
+services/production/api/scope_facts.py::m
+services/production/api/scope_facts.py::measured
+services/production/api/scope_facts.py::n
+services/production/api/scope_facts.py::paid
+services/production/api/scope_facts.py::points
+services/production/api/scope_facts.py::r["mean"]
+services/production/api/scope_facts.py::r["trades"]
+services/production/api/scope_facts.py::rate
+services/production/api/scope_facts.py::read
+services/production/api/scope_facts.py::str(NOT_TOLD)
+services/production/api/scope_facts.py::text
+services/production/api/scope_facts.py::value
+services/production/api/templates/_against.html::against.amount
+services/production/api/templates/_calendar.html::c.day
+services/production/api/templates/_challenge_rules.html::r.days
+services/production/api/templates/_challenge_rules.html::r.kept_days
+services/production/api/templates/_components.html::days.normal_day
+services/production/api/templates/_components.html::loop.index
+services/production/api/templates/_components.html::number
+services/production/api/templates/_components.html::rank
+services/production/api/templates/_components.html::share.days_percent
+services/production/api/templates/_components.html::share.share_percent
+services/production/api/templates/_components.html::share.worst_day_count
+services/production/api/templates/_when_grid.html::c.hour
+services/production/api/templates/_when_grid.html::col.hour
+services/production/api/templates/challenge.html::most
+services/production/api/templates/challenge.html::n
+services/production/api/templates/challenge.html::p.length
+services/production/api/templates/challenge.html::p.so_far
+services/production/api/templates/challenge.html::s.length
+services/production/api/templates/challenge_trades.html::p.length
+services/production/api/templates/challenge_trades.html::rp.days
+services/production/api/templates/challenge_trades.html::rp.kept_days
+services/production/api/templates/connect/_sync_card.html::s.step
+services/production/api/templates/eligibility.html::verdict.need
+services/production/api/templates/guess.html::loop.index
+services/production/api/templates/home/_account_progress.html::k.ratio
+services/production/api/templates/home/_found.html::f.year
+services/production/api/templates/layout.html::connected_note.n
+services/production/api/templates/numbers.html::deposit.rate
+services/production/api/templates/numbers.html::tiles.per_day.value
+services/production/api/templates/replay_reveal.html::moved.points
+services/production/api/templates/replay_score.html::took.points
+services/production/api/templates/reveal.html::share.share_percent
+services/production/api/templates/rules/_hero.html::d.n
+services/production/api/templates/rules/_hero.html::h.broken
+services/production/api/templates/rules/_hero.html::h.kept
+services/production/api/templates/rules/_hero.html::h.length
+services/production/api/templates/rules/_hero.html::h.next_n
+services/production/api/templates/rules/_hero.html::h.no_trades
+services/production/api/templates/rules/_hero.html::h.so_far
+services/production/api/templates/rules/_hero.html::h.traded
+services/production/api/templates/rules_set.html::f.words(v)
+services/production/api/templates/rules_today.html::f.chip(v)
+services/production/api/templates/scope/_books_fold.html::count
+services/production/api/templates/scope/_books_fold.html::minimum
+services/production/api/templates/scope/_busiest_story.html::st.strike
+services/production/api/templates/scope/_busiest_story.html::st.strikes
+services/production/api/templates/scope/_clock_book.html::minimum
+services/production/api/templates/scope/_filter_bar.html::p.label
+services/production/api/templates/scope/_hub_answer.html::a.at_least
+services/production/api/templates/scope/_hub_answer.html::a.share.share_percent
+services/production/api/templates/scope/_lineage.html::imp.id
+services/production/api/templates/scope/_math.html::row.label
+services/production/api/templates/scope/_math_lines.html::b.losses_percent
+services/production/api/templates/scope/_opening.html::days.normal_day
+services/production/api/templates/scope/_risk_read.html::read.percent
+services/production/api/templates/scope/_spine.html::p.number
+services/production/api/templates/scope/_spine.html::s.number
+services/production/api/templates/scope/_spine.html::s.total
+services/production/api/templates/scope/_start_here.html::g.need
+services/production/api/templates/scope/_start_here.html::g.win
+services/production/api/templates/scope/_tour.html::loop.index
+services/production/api/templates/scope/_tour.html::loop.length
+services/production/api/templates/scope/cards/_state.html::number
+services/production/api/templates/scope/cards/after-close.html::f.figure
+services/production/api/templates/scope/cards/after.html::f.figure
+services/production/api/templates/scope/cards/back-in.html::f.figure
+services/production/api/templates/scope/cards/before.html::f.figure
+services/production/api/templates/scope/cards/busiest.html::days.busiest_vs_normal
+services/production/api/templates/scope/cards/busiest.html::f.figure
+services/production/api/templates/scope/cards/charges.html::f.figure
+services/production/api/templates/scope/cards/clock.html::f.figure
+services/production/api/templates/scope/cards/clock.html::f.other_clocks|length
+services/production/api/templates/scope/cards/down.html::f.figure
+services/production/api/templates/scope/cards/held.html::f.figure
+services/production/api/templates/scope/cards/hidden.html::f.figure
+services/production/api/templates/scope/cards/math.html::f.figure
+services/production/api/templates/scope/cards/math.html::row.label
+services/production/api/templates/scope/cards/money.html::f.figure
+services/production/api/templates/scope/cards/next-day.html::f.figure
+services/production/api/templates/scope/cards/risk.html::f.figure
+services/production/api/templates/scope/cards/same-way.html::f.figure
+services/production/api/templates/scope/cards/size.html::f.figure
+services/production/api/templates/scope/cards/unread.html::f.figure
+services/production/api/templates/scope/chapter.html::chapter.facts|length
+services/production/api/templates/scope/chapter.html::chapter.number
+services/production/api/templates/scope/fact.html::chapter.facts|length
+services/production/api/templates/scope/fact.html::chapter.number
+services/production/api/templates/scope/fact.html::number
+services/production/api/templates/scope/facts/after-close.html::1
+services/production/api/templates/scope/facts/after.html::1
+services/production/api/templates/scope/facts/before.html::v.after.rate ~ " of 100 trades"
+services/production/api/templates/scope/facts/before.html::v.before.rate ~ " of 100 trades"
+services/production/api/templates/scope/facts/clock.html::f.other_clocks|length
+services/production/api/templates/scope/facts/hidden.html::b.book
+services/production/api/templates/scope/facts/math.html::book.top_winners.percent
+services/production/api/templates/scope/facts/money.html::f.found.best_evening
+services/production/api/templates/scope/facts/money.html::f.found.worst_evening
+services/production/api/templates/scope/facts/money.html::f.found.worst_late
+services/production/api/templates/scope/facts/money.html::n
+services/production/api/templates/scope/hero/after-loss/_before.html::c.rate ~ " of 100 trades"
+services/production/api/templates/scope/hero/behaviour/_busiest.html::b.data.usual
+services/production/api/templates/scope/hero/behaviour/_run.html::s.n
+services/production/api/templates/scope/hero/clock/_by_hour.html::b.data.few_minimum
+services/production/api/templates/scope/hero/clock/_by_hour.html::f.other_clocks|length
+services/production/api/templates/scope/home.html::mb.share
+services/production/api/templates/scope/home.html::y
+services/production/api/templates/scope/home.html::year_link
+services/production/api/templates/scope/trades.html::c.label
+services/production/api/templates/scope/trades.html::listing.first
+services/production/api/templates/scope/trades.html::listing.last
+services/production/api/templates/year.html::r.adherence.adherence
+services/production/api/templates/year.html::r.year
+services/production/api/trade_list.py::title
+services/production/api/wins_gap.py::value
+services/production/api/wins_gap.py::yr.break_even_percent
+services/production/api/wins_gap.py::yr.trades
+services/production/api/wins_gap.py::yr.win_percent

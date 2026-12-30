@@ -24,8 +24,17 @@ formula's value at the last of its rows: ``Sum($net, 0)`` is every row's net add
 **Which rows** (definitions_v1.md sections 1 and 8): a money figure counts every closed trade; a
 behaviour figure counts the trades opened and closed the same day only, a position held past the
 day being said on its own line.
+
+**Where it rests, what makes it, where it is written** (the figure register's fields). Each
+entry names the section of ``docs/product/definitions_v1.md`` that defines it (``definition``, the
+section's number), the function that works it out (``producer``, a dotted path) and the places
+``Figure(...)`` is written for it (``sites``). A site pattern is the first argument as written,
+alone (every page that writes it) or as ``<path tail>::<argument>`` (one page's). The pages are
+not typed in: the tests read them from the templates and the code.
 """
 
+# The definition, producer and sites fields, and the site rule, are the figure register's
+# (TICKET-1443), blended in here.
 from __future__ import annotations
 
 import ast
@@ -121,6 +130,7 @@ FIELDS: dict[str, str] = {
         "before it and after it, each rounded once, half away from zero."
     ),
     "hold_seconds": "How long the trade was open, entry to exit, in seconds.",
+    "same_day": "Whether the trade was opened and closed the same day (1 or 0).",
     "in_group": "Whether the day the trade closed on is in this group of days (1 or 0).",
     "in_days": (
         "Whether the trade is in the trading days the figure reads: the last 30 days with a "
@@ -151,7 +161,17 @@ RECORD = "record"
 """A figure of the record itself (how many trades, days or lots, how long he held): every closed
 trade, as a money figure counts."""
 
-UNITS = ("rupees", "per 100", "trades", "minutes", "days", "lots or units", "times", "time held")
+UNITS = (
+    "rupees",
+    "per 100",
+    "trades",
+    "minutes",
+    "days",
+    "lots or units",
+    "times",
+    "time held",
+    "rupees per 100 rupees",
+)
 
 ROUNDINGS = {
     "once": "Worked exact, then rounded once to the whole rupee, half away from zero.",
@@ -185,6 +205,7 @@ ROUNDINGS = {
         "The median's whole seconds, written in whole minutes under a day and in whole days or "
         "months from a day, each cut toward zero."
     ),
+    "paise": "Worked exact, then written to the paisa, half away from zero.",
 }
 
 
@@ -204,6 +225,12 @@ class Entry:
     """Home's Know your numbers tiles that print it, by label."""
     source: str = ""
     """Where the figure is decided."""
+    definition: str = ""
+    """The number of the section of definitions_v1.md it rests on, e.g. "8"."""
+    producer: str = ""
+    """The dotted path of the function that works it out."""
+    sites: tuple[str, ...] = ()
+    """Where ``Figure(...)`` is written for it: ``argument`` or ``<path tail>::argument``."""
 
     @property
     def notation(self) -> str:
@@ -232,6 +259,13 @@ _KPI = "home/_account_progress.html"
 _RECENT = "home/_recently.html"
 _HOME_COUNT = f"{_HOME}: Figure(f.value, f.noun or unit_noun())|count"
 _HOME_RUPEES = f'{_HOME}: Figure(f.value, "rupees")|rupees'
+_CARD_MATH = "scope/cards/math.html"
+_CARD_MONEY = "scope/cards/money.html"
+_FACT_MONEY = "scope/facts/money.html"
+
+# Where each figure is worked out (``producer``).
+_M = "services.production.mirror.metrics"
+_CV = "services.production.api.charges_view"
 
 ENTRIES: tuple[Entry, ...] = (
     # ---------- Money: every closed trade ----------
@@ -253,6 +287,9 @@ ENTRIES: tuple[Entry, ...] = (
         ),
         tiles=("Net P&L",),
         source="mirror.metrics.period_result",
+        definition="15",
+        producer=f"{_CV}.view",
+        sites=("scope/facts/charges.html::f.after",),
     ),
     Entry(
         "before-charges",
@@ -268,6 +305,9 @@ ENTRIES: tuple[Entry, ...] = (
             f'{_CARD}: Figure(f.before, "rupees")|rupees',
         ),
         source="charges.waterfall.build (before)",
+        definition="15",
+        producer=f"{_CV}.view",
+        sites=("scope/facts/charges.html::f.before",),
     ),
     Entry(
         "charges",
@@ -280,6 +320,9 @@ ENTRIES: tuple[Entry, ...] = (
         ROUNDINGS["difference"],
         printed_at=(f'{_CHARGES}: Figure(f.total, "rupees")|rupees(signed=false)',),
         source="api.charges_view.view (total)",
+        definition="15",
+        producer=f"{_CV}.view",
+        sites=("scope/facts/charges.html::f.total",),
     ),
     Entry(
         "money-line-charges",
@@ -293,6 +336,9 @@ ENTRIES: tuple[Entry, ...] = (
         ROUNDINGS["difference"],
         printed_at=(f'{_HOME}: Figure(spot.charges, "rupees")|rupees(signed=false)',),
         source="api.home_numbers.charges_of",
+        definition="15",
+        producer="services.production.api.home_numbers.charges_of",
+        sites=("home/_numbers.html::spot.charges",),
     ),
     Entry(
         "per-trade",
@@ -306,6 +352,101 @@ ENTRIES: tuple[Entry, ...] = (
         printed_at=(f'{_HOME}: Figure(f.value, "rupees")|rupees',),
         tiles=("Per trade",),
         source="api.home_numbers.numbers (Per trade)",
+        definition="1",
+        producer="services.production.api.home_numbers.numbers",
+    ),
+    # ---------- Money: where it came from (section 1), every closed trade ----------
+    Entry(
+        "held-past-day-trades",
+        "Positions you held past the day",
+        MONEY,
+        "The trades you did not close on the day you opened them, counted.",
+        "Sum(Not($same_day), 0)",
+        EVERY_CLOSED_TRADE,
+        "trades",
+        ROUNDINGS["count"],
+        source="mirror.metrics.held_past_day (count)",
+        definition="1",
+        producer=f"{_M}.held_past_day",
+        sites=("f.held.count",),
+        printed_at=(
+            'scope/facts/clock.html: Figure(f.held.count, "positions")|count',
+            'scope/facts/hidden.html: Figure(f.held.count, "positions")|count',
+            f'{_FACT_MONEY}: Figure(f.held.count, "positions")|count',
+            f'{_CARD_MATH}: Figure(f.held.count, "positions")|count',
+            'scope/cards/clock.html: Figure(f.held.count, "positions")|count',
+            f'{_FACT}: Figure(f.held.count, "positions")|count',
+        ),
+    ),
+    Entry(
+        "held-past-day-net",
+        "Positions you held past the day: their result",
+        MONEY,
+        "The results of the trades you held past the day, added up.",
+        "Sum(If(Not($same_day), $net, 0), 0)",
+        EVERY_CLOSED_TRADE,
+        "rupees",
+        ROUNDINGS["once"],
+        source="mirror.metrics.held_past_day (net)",
+        definition="1",
+        producer=f"{_M}.held_past_day",
+        sites=("f.held.net",),
+        printed_at=(
+            f'{_FACT_MONEY}: Figure(f.held.net, "rupees")|rupees',
+            f'{_CARD_MONEY}: Figure(f.held.net, "rupees")|rupees',
+        ),
+    ),
+    Entry(
+        "same-day-trades",
+        "Everything you closed the same day: trades",
+        MONEY,
+        "The trades you opened and closed the same day, counted.",
+        "Sum($same_day, 0)",
+        EVERY_CLOSED_TRADE,
+        "trades",
+        ROUNDINGS["count"],
+        source="mirror.metrics.money_found (same_day_count)",
+        definition="1",
+        producer=f"{_M}.money_found",
+        sites=("f.found.same_day_count",),
+        printed_at=(
+            "scope/_money_headline.html: Figure(f.found.same_day_count, unit_noun())|count",
+            "scope/facts/money.html: Figure(f.found.same_day_count, unit_noun())|count",
+        ),
+    ),
+    Entry(
+        "same-day-net",
+        "Everything you closed the same day",
+        MONEY,
+        "The results of the trades you opened and closed the same day, added up.",
+        "Sum(If($same_day, $net, 0), 0)",
+        EVERY_CLOSED_TRADE,
+        "rupees",
+        ROUNDINGS["once"],
+        source="mirror.metrics.money_found (same_day_net)",
+        definition="1",
+        producer=f"{_M}.money_found",
+        sites=("f.found.same_day_net",),
+        printed_at=(
+            f'{_FACT_MONEY}: Figure(f.found.same_day_net, "rupees")|rupees',
+            f'{_CARD_MONEY}: Figure(f.found.same_day_net, "rupees")|rupees',
+        ),
+    ),
+    # ---------- Money: the cost drag (section 15), every closed trade ----------
+    Entry(
+        "cost-drag",
+        "Cost drag",
+        MONEY,
+        "Your charges for every ₹100 of your result before charges, on its size.",
+        "Mul(Div(Sum($charges, 0), Abs(Sum($gross, 0))), 100)",
+        EVERY_CLOSED_TRADE,
+        "rupees per 100 rupees",
+        ROUNDINGS["paise"],
+        source="api.charges_view.cost_drag",
+        definition="15",
+        producer=f"{_CV}.cost_drag",
+        sites=("scope/facts/charges.html::f.drag",),
+        printed_at=(f'{_CHARGES}: Figure(f.drag, "rupees")|price',),
     ),
     # ---------- Behaviour: same-day trades only ----------
     Entry(
@@ -323,6 +464,67 @@ ENTRIES: tuple[Entry, ...] = (
             'scope/hero/behaviour/_day_trades.html: Figure(q.net, "rupees", opens=q.href)|rupees',
         ),
         source="api.numbers.day_trades",
+        definition="1",
+        producer="services.production.api.numbers.day_trades",
+        sites=(
+            "_day_trades_table.html::t.net",
+            "scope/hero/behaviour/_day_trades.html::m.net",
+            "scope/hero/behaviour/_day_trades.html::q.net",
+        ),
+    ),
+    Entry(
+        "winners",
+        "Winners",
+        BEHAVIOUR,
+        "Your trades that made money, counted.",
+        _WINS,
+        SAME_DAY_ONLY,
+        "trades",
+        ROUNDINGS["count"],
+        source="mirror.metrics.strike_rate (wins)",
+        definition="8",
+        producer=f"{_M}.strike_rate",
+        sites=("strike.wins",),
+        printed_at=(
+            "scope/cards/math.html: Figure(strike.wins, unit_noun())|count",
+            f"{_FACT}: Figure(strike.wins, unit_noun())|count",
+        ),
+    ),
+    Entry(
+        "losers",
+        "Losers",
+        BEHAVIOUR,
+        "Your trades that lost money, counted.",
+        _LOSSES,
+        SAME_DAY_ONLY,
+        "trades",
+        ROUNDINGS["count"],
+        source="mirror.metrics.strike_rate (losses)",
+        definition="8",
+        producer=f"{_M}.strike_rate",
+        sites=("strike.losses",),
+        printed_at=(
+            f"{_FACT}: Figure(strike.losses, unit_noun())|count",
+            "scope/cards/math.html: Figure(strike.losses, unit_noun())|count",
+        ),
+    ),
+    Entry(
+        "level-trades",
+        "Level trades",
+        BEHAVIOUR,
+        "Your trades that closed at exactly zero, counted: in neither winners nor losers.",
+        "Sum(Eq($net, 0), 0)",
+        SAME_DAY_ONLY,
+        "trades",
+        ROUNDINGS["count"],
+        source="mirror.metrics.strike_rate (scratches)",
+        definition="8",
+        producer=f"{_M}.strike_rate",
+        sites=("strike.scratches",),
+        printed_at=(
+            f"{_FACT}: Figure(strike.scratches, unit_noun())|count",
+            "scope/cards/math.html: Figure(strike.scratches, unit_noun())|count",
+        ),
     ),
     Entry(
         "win-rate",
@@ -344,9 +546,20 @@ ENTRIES: tuple[Entry, ...] = (
             ),
             f'{_KPI}: Figure(k.strike, "percent")|out_of_a_hundred_beside(k.even)',
             f'{_HOME}: Figure(f.value, "percent")|out_of_a_hundred_beside(f.beside)',
+            (
+                f'{_CARD_MATH}: Figure(strike.rate_percent, "percent")|'
+                "out_of_a_hundred_beside(break_even.percent)"
+            ),
+            (
+                f'{_CARD_MATH}: Figure(row.win_percent, "percent")|'
+                "out_of_a_hundred_beside(row.break_even_percent)"
+            ),
         ),
         tiles=("Batting average",),
         source="mirror.metrics.strike_rate",
+        definition="8",
+        producer=f"{_M}.strike_rate",
+        sites=("strike.rate_percent", "row.win_percent"),
     ),
     Entry(
         "break-even",
@@ -376,9 +589,20 @@ ENTRIES: tuple[Entry, ...] = (
             ),
             f'{_KPI}: Figure(k.even, "percent")|out_of_a_hundred_beside(k.strike)',
             f'{_HOME}: Figure(f.value, "percent")|out_of_a_hundred_beside(f.beside)',
+            (
+                f'{_CARD_MATH}: Figure(break_even.percent, "percent")|'
+                "out_of_a_hundred_beside(strike.rate_percent)"
+            ),
+            (
+                f'{_CARD_MATH}: Figure(row.break_even_percent, "percent")|'
+                "out_of_a_hundred_beside(row.win_percent)"
+            ),
         ),
         tiles=("Needed to break even",),
         source="mirror.metrics.break_even",
+        definition="8",
+        producer=f"{_M}.break_even",
+        sites=("break_even.percent", "w.break_even_percent", "row.break_even_percent"),
     ),
     Entry(
         "winner-needed",
@@ -395,6 +619,9 @@ ENTRIES: tuple[Entry, ...] = (
             f'{_HERO}: Figure(w.winner_needed, "rupees")|rupees(signed=false)',
         ),
         source="mirror.metrics.math_row (winner_needed)",
+        definition="8",
+        producer=f"{_M}.math_row",
+        sites=("row.winner_needed", "w.winner_needed"),
     ),
     Entry(
         "winner-gap",
@@ -407,6 +634,9 @@ ENTRIES: tuple[Entry, ...] = (
         ROUNDINGS["difference"],
         printed_at=(f'{_MATH}: Figure(row.winner_gap, "rupees")|rupees',),
         source="mirror.metrics.math_row (winner_gap)",
+        definition="8",
+        producer=f"{_M}.math_row",
+        sites=("row.winner_gap",),
     ),
     Entry(
         "more-winners",
@@ -425,6 +655,9 @@ ENTRIES: tuple[Entry, ...] = (
             f'{_HERO}: Figure(w.more_winners, "winners")|count',
         ),
         source="mirror.metrics.math_row (more_winners)",
+        definition="8",
+        producer=f"{_M}.math_row",
+        sites=("w.more_winners",),
     ),
     Entry(
         "average-winner",
@@ -441,9 +674,13 @@ ENTRIES: tuple[Entry, ...] = (
             f'{_FACT}: Figure(w.average_winner, "rupees")|rupees(signed=false)',
             f'{_HERO}: Figure(w.average_winner, "rupees")|rupees(signed=false)',
             f'{_KPI}: Figure(k.winner, "rupees")|rupees(signed=false)',
+            f'{_CARD_MATH}: Figure(break_even.average_winner, "rupees")|rupees(signed=false)',
         ),
         tiles=("Average win",),
         source="mirror.metrics.break_even (average_winner)",
+        definition="8",
+        producer=f"{_M}.break_even",
+        sites=("break_even.average_winner", "w.average_winner"),
     ),
     Entry(
         "average-loser",
@@ -458,8 +695,12 @@ ENTRIES: tuple[Entry, ...] = (
             f'{_MATH}: Figure(value, "rupees")|rupees(signed=false)',
             f'{_FACT}: Figure(break_even.average_loser, "rupees")|rupees(signed=false)',
             f'{_KPI}: Figure(k.loser, "rupees")|rupees(signed=false)',
+            f'{_CARD_MATH}: Figure(break_even.average_loser, "rupees")|rupees(signed=false)',
         ),
         source="mirror.metrics.break_even (average_loser)",
+        definition="8",
+        producer=f"{_M}.break_even",
+        sites=("break_even.average_loser",),
     ),
     Entry(
         "median-winner",
@@ -476,6 +717,9 @@ ENTRIES: tuple[Entry, ...] = (
             f'{_HERO}: Figure(w.median_winner, "rupees")|rupees(signed=false)',
         ),
         source="mirror.metrics.math_row (median_winner)",
+        definition="8",
+        producer=f"{_M}.math_row",
+        sites=("w.median_winner",),
     ),
     Entry(
         "median-loser",
@@ -492,6 +736,9 @@ ENTRIES: tuple[Entry, ...] = (
             f'{_HERO}: Figure(w.median_loser, "rupees")|rupees(signed=false)',
         ),
         source="mirror.metrics.math_row (median_loser)",
+        definition="8",
+        producer=f"{_M}.math_row",
+        sites=("w.median_loser",),
     ),
     Entry(
         "median-hold-winners",
@@ -507,8 +754,12 @@ ENTRIES: tuple[Entry, ...] = (
             f'{_FACT}: Figure(holding.winners_median_seconds, "seconds")|minutes',
             f'{_FACT}: Figure(w.winners_median_seconds, "seconds")|minutes',
             f'{_HERO}: Figure(w.winners_median_seconds, "seconds")|minutes',
+            f'{_CARD_MATH}: Figure(holding.winners_median_seconds, "seconds")|minutes',
         ),
         source="mirror.metrics.holding_time (winners)",
+        definition="8",
+        producer=f"{_M}.holding_time",
+        sites=("holding.winners_median_seconds", "w.winners_median_seconds"),
     ),
     Entry(
         "median-hold-losers",
@@ -524,8 +775,12 @@ ENTRIES: tuple[Entry, ...] = (
             f'{_FACT}: Figure(holding.losers_median_seconds, "seconds")|minutes',
             f'{_FACT}: Figure(w.losers_median_seconds, "seconds")|minutes',
             f'{_HERO}: Figure(w.losers_median_seconds, "seconds")|minutes',
+            f'{_CARD_MATH}: Figure(holding.losers_median_seconds, "seconds")|minutes',
         ),
         source="mirror.metrics.holding_time (losers)",
+        definition="8",
+        producer=f"{_M}.holding_time",
+        sites=("holding.losers_median_seconds", "w.losers_median_seconds"),
     ),
     # ---------- Home's Know your numbers: the rest of its tiles ----------
     Entry(
@@ -540,6 +795,8 @@ ENTRIES: tuple[Entry, ...] = (
         printed_at=(_HOME_COUNT,),
         tiles=("Total trades",),
         source="api.home_numbers.numbers (Total trades)",
+        definition="1",
+        producer="services.production.api.home_numbers.numbers",
     ),
     Entry(
         "volume",
@@ -553,6 +810,8 @@ ENTRIES: tuple[Entry, ...] = (
         printed_at=(_HOME_COUNT,),
         tiles=("Volume",),
         source="api.home_numbers.numbers (Volume)",
+        definition="1",
+        producer="services.production.api.home_numbers.numbers",
     ),
     Entry(
         "trading-days",
@@ -566,6 +825,8 @@ ENTRIES: tuple[Entry, ...] = (
         printed_at=(_HOME_COUNT,),
         tiles=("Trading days",),
         source="api.home_numbers.numbers (Trading days)",
+        definition="1",
+        producer="services.production.api.home_numbers.numbers",
     ),
     Entry(
         "gross-pnl",
@@ -580,6 +841,8 @@ ENTRIES: tuple[Entry, ...] = (
         printed_at=(_HOME_RUPEES,),
         tiles=("Gross P&L",),
         source="api.home_numbers.numbers (Gross P&L)",
+        definition="15",
+        producer="services.production.api.home_numbers.numbers",
     ),
     Entry(
         "charges-tile",
@@ -594,6 +857,8 @@ ENTRIES: tuple[Entry, ...] = (
         printed_at=(_HOME_RUPEES,),
         tiles=("Charges",),
         source="api.home_numbers.charges_of",
+        definition="15",
+        producer="services.production.api.home_numbers.charges_of",
     ),
     Entry(
         "best-trade",
@@ -607,6 +872,8 @@ ENTRIES: tuple[Entry, ...] = (
         printed_at=(_HOME_RUPEES,),
         tiles=("Best trade",),
         source="api.home_numbers.numbers (Best trade)",
+        definition="1",
+        producer="services.production.api.home_numbers.numbers",
     ),
     Entry(
         "worst-trade",
@@ -620,6 +887,8 @@ ENTRIES: tuple[Entry, ...] = (
         printed_at=(_HOME_RUPEES,),
         tiles=("Worst trade",),
         source="api.home_numbers.numbers (Worst trade)",
+        definition="1",
+        producer="services.production.api.home_numbers.numbers",
     ),
     Entry(
         "biggest-drop",
@@ -633,6 +902,8 @@ ENTRIES: tuple[Entry, ...] = (
         printed_at=(_HOME_RUPEES,),
         tiles=("Biggest drop",),
         source="mirror.metrics.biggest_drop (over each trade as printed)",
+        definition="13",
+        producer=f"{_M}.biggest_drop",
     ),
     Entry(
         "win-loss-ratio",
@@ -645,6 +916,8 @@ ENTRIES: tuple[Entry, ...] = (
         ROUNDINGS["tenth"],
         tiles=("Win/loss ratio",),
         source="api.home_numbers.ratio",
+        definition="8",
+        producer="services.production.api.home_numbers.ratio",
     ),
     Entry(
         "average-loss",
@@ -658,6 +931,8 @@ ENTRIES: tuple[Entry, ...] = (
         printed_at=(_HOME_RUPEES,),
         tiles=("Average loss",),
         source="mirror.metrics.break_even (average_loser)",
+        definition="8",
+        producer=f"{_M}.break_even",
     ),
     Entry(
         "profit-factor",
@@ -670,6 +945,8 @@ ENTRIES: tuple[Entry, ...] = (
         ROUNDINGS["hundredth"],
         tiles=("Profit factor",),
         source="api.home_numbers.numbers (Profit factor)",
+        definition="1",
+        producer="services.production.api.home_numbers.numbers",
     ),
     Entry(
         "in-out-average",
@@ -683,6 +960,8 @@ ENTRIES: tuple[Entry, ...] = (
         printed_at=(f'{_HOME}: Figure(f.value, "seconds")|hold',),
         tiles=("In/out average",),
         source="api.home_numbers.numbers (In/out average)",
+        definition="1",
+        producer="services.production.api.home_numbers.numbers",
     ),
     Entry(
         "longest-losing-run",
@@ -696,6 +975,8 @@ ENTRIES: tuple[Entry, ...] = (
         printed_at=(f'{_HOME}: Figure(f.value, "losses")|count',),
         tiles=("Longest losing run",),
         source="mirror.metrics.longest_losing_run",
+        definition="8",
+        producer=f"{_M}.longest_losing_run",
     ),
     # ---------- Home's last 30 trading days ----------
     Entry(
@@ -712,6 +993,9 @@ ENTRIES: tuple[Entry, ...] = (
             f'{_RECENT}: Figure(L.per[1], "rupees")|rupees',
         ),
         source="api.home_recent.lately (per)",
+        definition="8",
+        producer="services.production.api.home_recent.lately",
+        sites=("home/_recently.html::L.per[0]", "home/_recently.html::L.per[1]"),
     ),
 )
 
@@ -822,3 +1106,40 @@ def work(formula: str, rows: list[dict]) -> Decimal | None:
 
 def entry(key: str) -> Entry:
     return next(e for e in ENTRIES if e.key == key)
+
+
+NOT_YET_WRITTEN: dict[str, str] = {
+    "charges-by-kind": (
+        "scope/facts/charges.html::r.stepped, each kind of charge as the charges page steps it "
+        "(the register's charges): its formula needs each trade's charges by kind as fields."
+    ),
+    "charges-stated-by-file": (
+        "scope/facts/charges.html::r.stated, the charges his file states (the register's "
+        "charges_stated_by_file, charges.tie_out.tie_out): read from the file, not worked over "
+        "trades."
+    ),
+}
+"""Figures the figure register listed that have no entry here yet, with why. Their sites stay on the
+unwritten list until each has its formula and a hand-worked test."""
+
+
+# ---------- Where a figure is written: its sites ----------
+
+SITE = "::"
+"""Between a site's path and the first argument of the ``Figure(...)`` written there."""
+
+
+def _hits(pattern: str, site: str) -> bool:
+    tail, sep, argument = pattern.rpartition(SITE)
+    path, _, shown = site.rpartition(SITE)
+    return shown == argument and (not sep or path.endswith(tail))
+
+
+def matching(pattern: str, sites) -> list[str]:
+    """The sites a pattern names."""
+    return [s for s in sites if _hits(pattern, s)]
+
+
+def keys_for(site: str) -> list[str]:
+    """The entries that claim a site: none if it is unclaimed; more than one is a mistake."""
+    return [e.key for e in ENTRIES if any(_hits(p, site) for p in e.sites)]

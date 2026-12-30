@@ -84,6 +84,7 @@ def _rows(trips, printed=None):
     for t in sorted(trips, key=lambda t: (t.exit_ts, t.trip_id)):
         gross = t.gross if t.gross is not None else t.net
         row = {"net": t.net, "gross": gross, "charges": gross - t.net}
+        row["same_day"] = t.closed_same_day
         row["hold_seconds"] = D(t.holding_seconds)
         if printed is not None:
             row["net_printed"] = printed[t.trip_id]
@@ -138,6 +139,43 @@ def test_charges_on_homes_money_line():
     line = HN.money_line(trips, W.build(entries, trips))
     assert formatting.rupees(line["charges"], signed=False) == "₹221"
     assert formatting.rupees(line["net"]) == "+₹279"
+
+
+# ---------- Record R: where the money came from (section 1), and the cost drag (15) ----------
+# Held past the day: h1 alone, 1 position, +274.50, rounded once, half away from zero: +₹275.
+# Closed the same day: r1 to r6, 6 trades; 559.75 - 280.25 = 279.50; + 100.00 = 379.50;
+#   - 435.50 = -56.00; + 60.25 = 4.25; - 0.25 = +4.00: +₹4. The two add to the whole result,
+#   274.50 + 4.00 = 278.50 (above).
+# Cost drag: charges 221.50 for every ₹100 of the result before charges, 500.00:
+#   221.50 / 500.00 = 0.443, x 100 = 44.30, written to the paisa: ₹44.30.
+def _record_r_facts():
+    trips, entries = _record_r()
+    wf = W.build(entries, trips)
+    return trips, wf, SF.record_context(trips, wf)
+
+
+def test_held_past_the_day():
+    trips, _wf, ctx = _record_r_facts()
+    assert FR.work(ENTRY["held-past-day-trades"].formula, _rows(trips)) == 1
+    assert FR.work(ENTRY["held-past-day-net"].formula, _rows(trips)) == D("274.50")
+    held = ctx["held_past_day"]
+    assert formatting.count(held.count) == "1"
+    assert formatting.rupees(held.net) == "+₹275"
+
+
+def test_closed_the_same_day():
+    trips, _wf, ctx = _record_r_facts()
+    assert FR.work(ENTRY["same-day-trades"].formula, _rows(trips)) == 6
+    assert FR.work(ENTRY["same-day-net"].formula, _rows(trips)) == D("4.00")
+    found = ctx["money_found"]
+    assert formatting.count(found.same_day_count) == "6"
+    assert formatting.rupees(found.same_day_net) == "+₹4"
+
+
+def test_cost_drag():
+    trips, wf, ctx = _record_r_facts()
+    assert FR.work(ENTRY["cost-drag"].formula, _rows(trips)) == D("44.30")
+    assert formatting.price(CV.view(wf, ctx)["drag"]) == "44.30"
 
 
 # ---------- Per trade: rounded once from the exact result, never from the printed one ----------
@@ -315,6 +353,18 @@ def test_median_hold(key, field, exact, printed):
     assert formatting.minutes(getattr(row, field)) == printed
 
 
+@pytest.mark.parametrize(
+    ("key", "field", "exact"),
+    [("winners", "wins", 17), ("losers", "losses", 13), ("level-trades", "scratches", 1)],
+)
+def test_winners_losers_and_level_trades(key, field, exact):
+    # Record S's same-day trades: 17 above zero, 13 below, 1 at zero (h0 is held, in none).
+    trips = _record_s()
+    strike = SF.record_context(trips, W.build([], trips))["strike"]
+    assert FR.work(ENTRY[key].formula, _same_rows(trips)) == exact
+    assert formatting.count(getattr(strike, field)) == str(exact)
+
+
 def test_every_entry_is_worked_here():
     worked = {
         "net-pnl", "before-charges", "charges", "money-line-charges", "per-trade",
@@ -324,6 +374,8 @@ def test_every_entry_is_worked_here():
         "total-trades", "volume", "trading-days", "gross-pnl", "charges-tile", "best-trade",
         "worst-trade", "biggest-drop", "win-loss-ratio", "average-loss", "profit-factor",
         "in-out-average", "longest-losing-run", "recent-per-trade",
+        "winners", "losers", "level-trades", "held-past-day-trades", "held-past-day-net",
+        "same-day-trades", "same-day-net", "cost-drag",
     }  # fmt: skip
     assert set(ENTRY) == worked
 
