@@ -34,6 +34,7 @@ from __future__ import annotations
 import csv
 import io
 import re
+from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
 import pytest
@@ -181,6 +182,35 @@ def test_charges_lines_that_sat_under_the_kpis_are_in_the_navy_cards_opener(clie
     assert "Change your brokerage" in navy
     assert "Charges (calculated" not in said(rest)
     assert "See before charges" not in page, "the tap it was behind is gone: it is in the opener"
+
+
+def test_know_your_numbers_opener_says_how_every_tile_is_worked(client):
+    """Each of Home's tiles has its registry line in the section's one opener, named as the tile
+    names it."""
+    card = the_card(main_of(get(sent(client, RECORD_M), "/")), 'class="card hs-sec hs-numbers hn"')
+    opener = said(split(card)[0][0])
+    tiled = [e for e in FR.ENTRIES if e.tiles]
+    assert {t for e in tiled for t in e.tiles} >= {"Win/loss ratio", "Gross P&L", "Charges"}
+    for e in tiled:
+        assert f"{e.tiles[0]} {e.plain}" in opener, e.key
+
+
+def _record_days(n: int) -> bytes:
+    """One same-day winner on each of ``n`` days from 1 Oct 2024."""
+    rows = [HEADER]
+    for i in range(n):
+        day = (date(2024, 10, 1) + timedelta(days=i)).isoformat()
+        rows += [_row(day, "10:00:00", "BUY", 50), _row(day, "10:30:00", "SELL", 60)]
+    return ("\n".join(rows) + "\n").encode()
+
+
+def test_your_last_30_trading_days_opener_says_how_per_trade_is_worked(client):
+    page = get(sent(client, _record_days(31)), "/")
+    card = the_card(main_of(page), 'class="hs-sec hs-lately"')
+    (opener,) = split(card)[0]
+    e = FR.entry("recent-per-trade")
+    for words in (e.plain, e.rows, e.rounding):
+        assert words in said(opener), words
 
 
 def test_scopes_money_card_has_one_opener_on_its_heading_line(client):
