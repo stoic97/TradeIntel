@@ -34,8 +34,7 @@
   "groww": {
    "golden": "data/golden/groww_orders_sample.ctr.json",
    "worked_in": "tests/reproducibility/test_golden_groww.py",
-   "hand_worked": false,
-   "gap": "only one trip (INFY, gross 204.50) is checked against arithmetic in test_golden_groww.py; the golden's other figures are committed program output. Needs the remaining trips worked by hand from tests' fixture rows."
+   "hand_worked": true
   }
  },
  "hard_cases": {
