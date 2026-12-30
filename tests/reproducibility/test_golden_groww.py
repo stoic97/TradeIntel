@@ -85,3 +85,53 @@ def test_the_fixture_and_golden_are_not_gitignored():
             ["git", "check-ignore", "-q", str(path)], capture_output=True, check=False
         )
         assert done.returncode == 1, f"{path} is gitignored and would never be committed"
+
+
+# ---------- every trip worked by hand from the orders (TICKET-1446) ----------
+# Each order carries its total value, and a trip is the value out less the value in for the
+# quantity it closes (first in, first out). Worked from the orders in scripts/make_groww_fixture.py,
+# never from the golden or from a run:
+#
+#   RELIANCE   buy 10 for 25000.00, sell 10 for 25210.50 (2 Nov)        gross 25210.50 - 25000.00 = 210.50
+#   INFY       buy 3 for 4595.50 (3 Nov), sell 3 for 4800.00 (4 Nov)     gross 4800.00 - 4595.50 = 204.50
+#   SBIN       buy 5 for 4000.00, sell 5 for 4105.25 (5 Nov)             gross 105.25
+#   TATASTEEL  buy 20 for 3100.00 (6 Nov), sell 20 for 3062.00 (9 Nov)   gross 3062.00 - 3100.00 = -38.00
+#   ITC        buy 10 for 4100.00 (9 Nov), sell 4 for 1652.00 (10 Nov)   the 4 closed cost 4100.00 x 4/10 = 1640.00;
+#              gross 1652.00 - 1640.00 = 12.00; 6 stay open
+#   BANKNIFTY 52000 PE  buy 30 for 5100.00, sell 30 for 4650.00         gross -450.00
+#   NIFTY Nov future    buy 65 for 1560000.00, sell 65 for 1565200.00   gross 5200.00
+#   NIFTY 24000 CE      buy 65 for 6630.00, sell 65 for 7125.00         gross 495.00
+#   HDFCBANK cancelled, YESBANK rejected and the mystery item are not fills; BAJFINANCE buy 2 for
+#   1800.10 has no sell, so it stays open: 2 shares.
+# The eight trips add up to 210.50 + 204.50 + 105.25 - 38.00 + 12.00 - 450.00 + 5200.00 + 495.00
+# = 5739.25.
+# In the order the trades were entered; an option or a future is named by its underlying.
+BY_HAND = [
+    ("RELIANCE", "10", "210.50", "02-11 09:31", "02-11 14:45"),
+    ("INFY", "3", "204.50", "03-11 10:05", "04-11 11:20"),
+    ("SBIN", "5", "105.25", "05-11 09:00", "05-11 13:10"),
+    ("TATASTEEL", "20", "-38.00", "06-11 10:40", "09-11 12:15"),
+    ("ITC", "4", "12.00", "09-11 09:45", "10-11 10:30"),
+    ("BANKNIFTY", "30", "-450.00", "10-11 11:00", "11-11 14:00"),
+    ("NIFTY", "65", "5200.00", "11-11 09:20", "12-11 15:10"),
+    ("NIFTY", "65", "495.00", "12-11 10:00", "13-11 10:00"),
+]
+OPEN_BY_HAND = {"ITC": 6, "BAJFINANCE": 2}
+
+
+def test_every_trip_equals_the_arithmetic_worked_by_hand():
+    from datetime import timedelta, timezone
+
+    ist = timezone(timedelta(hours=5, minutes=30))
+    result = _import()[1]
+
+    def at(ts):
+        return ts.astimezone(ist).strftime("%d-%m %H:%M")
+
+    got = [
+        (t.symbol, str(t.quantity), f"{t.gross_pnl:.2f}", at(t.entry_ts), at(t.exit_ts))
+        for t in sorted(result.round_trips, key=lambda t: t.entry_ts)
+    ]
+    assert got == BY_HAND
+    assert sum((t.gross_pnl for t in result.round_trips), Decimal(0)) == Decimal("5739.25")
+    assert {o.symbol: o.quantity for o in result.open_positions} == OPEN_BY_HAND
