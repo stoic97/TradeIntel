@@ -544,7 +544,7 @@ ENTRIES: tuple[Entry, ...] = (
         "volume",
         "Volume",
         RECORD,
-        "The lots of your option trades added up; with none in lots, the units of every trade.",
+        "Your option trades' lots, added up; with no trade in lots, every trade's units, added up.",
         "If(Gt(Sum($in_lots, 0), 0), Sum($lots, 0), Sum($units, 0))",
         EVERY_CLOSED_TRADE,
         "lots or units",
