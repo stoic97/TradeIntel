@@ -21,6 +21,7 @@ from services.production.api import (
     broker_fetch,
     charges_line,
     connect_sync,
+    dhan_reach,
     door,
     formatting,
     fyers_fetch,
@@ -90,7 +91,10 @@ def home(request: Request):
             # fetch is too soon after it to call the broker again).
             if "fetched" not in told or connected != broker_fetch.BROKER:
                 told = connect_sync.told(request, trader, connected)
-            request.state.connected_note = broker_chip.landed(connected, told)
+            note = broker_chip.landed(connected, told)
+            if note is not None and connected == dhan_reach.BROKER:
+                note["reach"] = dhan_reach.for_trader(sess, trader)
+            request.state.connected_note = note
         trips, imp = loader.load_for(sess, trader)
         if not trips:
             return RedirectResponse(landing_for(sess, trader), status_code=303)

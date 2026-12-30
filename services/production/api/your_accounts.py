@@ -27,7 +27,7 @@ The words are new and D9-signed by rikk, as founder, on the ticket (20 Dec 2026)
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
 
 from markupsafe import Markup, escape
@@ -35,7 +35,14 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from services.production.accounts import broker_connection as bc
-from services.production.api import broker_chip, broker_fetch, brokers, fetch_gaps, formatting
+from services.production.api import (
+    broker_chip,
+    broker_fetch,
+    brokers,
+    dhan_reach,
+    fetch_gaps,
+    formatting,
+)
 from services.production.db import models as m
 
 INTRO = (
@@ -217,6 +224,7 @@ class Row:
     renew_label: str = ""
     connect_href: str = ""  # an uploaded tradebook of a broker Scope connects and he has not
     disconnect_href: str = ""
+    reach: object = None  # Dhan: dhan_reach.Reach, how far back its history gave his trades
 
     @property
     def warn(self) -> bool:
@@ -419,7 +427,10 @@ def for_trader(sess: Session, trader: m.Trader, now: datetime | None = None) -> 
         broker = brokers.BY_KEY.get(key)
         if broker is None:
             continue
-        rows.append(_connected(broker, keys.get(key), apps.get(key), now))
+        row = _connected(broker, keys.get(key), apps.get(key), now)
+        if key == dhan_reach.BROKER:
+            row = replace(row, reach=dhan_reach.for_trader(sess, trader))
+        rows.append(row)
         if broker.today_only:
             banners.extend(_banners(sess, trader, broker, key in uploads))
     connected = set(keys) | set(apps)
