@@ -43,6 +43,18 @@ def step_href(key: str) -> str:
     return S.see_all_href(KEY, charge=key)
 
 
+def between(before, after) -> Decimal:
+    """The charges as printed between a result before them and after them: each cut once, the
+    charges their difference. The one rule every page that prints them reads."""
+    return Decimal(formatting.whole(before)) - Decimal(formatting.whole(after))
+
+
+def ends(wf: W.Waterfall) -> tuple[Decimal, Decimal, Decimal]:
+    """Before charges, the charges in all and After charges as printed (``between``)."""
+    after = Decimal(formatting.whole(wf.after))
+    return after + between(wf.before, wf.after), between(wf.before, wf.after), after
+
+
 def printed(wf: W.Waterfall) -> list[Decimal]:
     """Each step as printed, stepping the result down: the steps share out Before less After as
     printed, so the printed lines add up to them."""
@@ -141,5 +153,5 @@ def view(wf: W.Waterfall, ctx: dict) -> dict:
         "all_href": S.see_all_href(KEY),
         "drag": cost_drag(wf),
         "charged": wf.charges,
-        "total": -sum(stepped, Decimal(0)),  # Before less After, as printed
+        "total": ends(wf)[1],  # Before less After, as printed
     }
