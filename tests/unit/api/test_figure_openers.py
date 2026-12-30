@@ -196,10 +196,10 @@ def test_know_your_numbers_opener_says_how_every_tile_is_worked(client):
 
 
 def _record_days(n: int) -> bytes:
-    """One same-day winner on each of ``n`` days from 1 Oct 2024."""
+    """One same-day winner on each of ``n`` days from 10 Sep 2024, before the contract expires."""
     rows = [HEADER]
     for i in range(n):
-        day = (date(2024, 10, 1) + timedelta(days=i)).isoformat()
+        day = (date(2024, 9, 10) + timedelta(days=i)).isoformat()
         rows += [_row(day, "10:00:00", "BUY", 50), _row(day, "10:30:00", "SELL", 60)]
     return ("\n".join(rows) + "\n").encode()
 

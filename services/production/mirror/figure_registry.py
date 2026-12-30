@@ -122,6 +122,21 @@ FIELDS: dict[str, str] = {
     ),
     "hold_seconds": "How long the trade was open, entry to exit, in seconds.",
     "in_group": "Whether the day the trade closed on is in this group of days (1 or 0).",
+    "in_days": (
+        "Whether the trade is in the trading days the figure reads: the last 30 days with a "
+        "same-day trade, or all of them (1 or 0)."
+    ),
+    "in_lots": "Whether the trade is an option sized in a known number of lots (1 or 0).",
+    "lots": "The trade's size in lots, for an option sized in lots; else 0.",
+    "units": "The trade's size in units, for a trade whose lot is not known; else 0.",
+    "first_of_day": (
+        "Whether the trade is the first, in the order they closed, opened on its trading day "
+        "(1 or 0)."
+    ),
+    "loss_run": (
+        "How many losers in a row end at this trade, in the order the trades were opened: 0 for "
+        "a trade that did not lose."
+    ),
 }
 
 NOTATION_LABEL = "PlusEV notation"
@@ -132,8 +147,11 @@ SAME_DAY_ONLY = "Same-day trades only: opened and closed the same day"
 
 MONEY = "money"
 BEHAVIOUR = "behaviour"
+RECORD = "record"
+"""A figure of the record itself (how many trades, days or lots, how long he held): every closed
+trade, as a money figure counts."""
 
-UNITS = ("rupees", "per 100", "trades", "minutes")
+UNITS = ("rupees", "per 100", "trades", "minutes", "days", "lots or units", "times", "time held")
 
 ROUNDINGS = {
     "once": "Worked exact, then rounded once to the whole rupee, half away from zero.",
@@ -147,11 +165,26 @@ ROUNDINGS = {
         "from zero, so the page's lines add up to its two ends."
     ),
     "rate": (
-        "Worked to one decimal, half away from zero, and written as the whole number, half away "
-        "from zero."
+        "Worked exact, then rounded once to the whole number, half away from zero. Where it "
+        "would print the same whole number as the rate beside it, to one decimal instead."
     ),
     "trades": "To the nearest whole trade, half away from zero, and never below one.",
     "minutes": "The median's whole seconds, written in whole minutes, cut toward zero.",
+    "count": "A count: whole, with nothing to round.",
+    "step": (
+        "The trade as its day prints it: the step between its day's running result before it "
+        "and after it, each rounded once, half away from zero."
+    ),
+    "added": (
+        "Two printed figures added up, each rounded once to the whole rupee, half away from "
+        "zero, so the tiles beside it add up to it."
+    ),
+    "tenth": "Worked exact, then rounded once to one decimal, half away from zero.",
+    "hundredth": "Worked exact, then rounded once to two decimals, half away from zero.",
+    "hold": (
+        "The median's whole seconds, written in whole minutes under a day and in whole days or "
+        "months from a day, each cut toward zero."
+    ),
 }
 
 
@@ -159,7 +192,7 @@ ROUNDINGS = {
 class Entry:
     key: str
     name: str
-    kind: str  # MONEY or BEHAVIOUR
+    kind: str  # MONEY, BEHAVIOUR or RECORD
     plain: str  # one short line a trader reads: the formula in plain words
     formula: str  # the formula, in the operators above
     rows: str
@@ -187,6 +220,7 @@ _AVERAGE_WINNER = f"Div({_WON}, {_WINS})"
 _AVERAGE_LOSER = f"Div({_LOST}, {_LOSSES})"
 _BREAK_EVEN = f"Div({_AVERAGE_LOSER}, Add({_AVERAGE_WINNER}, {_AVERAGE_LOSER}))"
 _NEEDED = f"Div({_LOST}, {_WINS})"
+_RUNNING = "Sum($net_printed, 0)"
 
 _MATH = "scope/_math.html"
 _FACT = "scope/facts/math.html"
@@ -195,6 +229,9 @@ _CHARGES = "scope/facts/charges.html"
 _CARD = "scope/cards/charges.html"
 _HOME = "home/_numbers.html"
 _KPI = "home/_account_progress.html"
+_RECENT = "home/_recently.html"
+_HOME_COUNT = f"{_HOME}: Figure(f.value, f.noun or unit_noun())|count"
+_HOME_RUPEES = f'{_HOME}: Figure(f.value, "rupees")|rupees'
 
 ENTRIES: tuple[Entry, ...] = (
     # ---------- Money: every closed trade ----------
@@ -362,11 +399,11 @@ ENTRIES: tuple[Entry, ...] = (
         "winner-gap",
         "Or a bigger winner by",
         BEHAVIOUR,
-        "The average winner needed, less your average winner.",
-        f"Sub({_NEEDED}, {_AVERAGE_WINNER})",
+        "The average winner needed, less your average winner, each as printed.",
+        f"Sub(RoundHalfAway({_NEEDED}), RoundHalfAway({_AVERAGE_WINNER}))",
         SAME_DAY_ONLY,
         "rupees",
-        ROUNDINGS["once"],
+        ROUNDINGS["difference"],
         printed_at=(f'{_MATH}: Figure(row.winner_gap, "rupees")|rupees',),
         source="mirror.metrics.math_row (winner_gap)",
     ),
@@ -488,6 +525,190 @@ ENTRIES: tuple[Entry, ...] = (
             f'{_HERO}: Figure(w.losers_median_seconds, "seconds")|minutes',
         ),
         source="mirror.metrics.holding_time (losers)",
+    ),
+    # ---------- Home's Know your numbers: the rest of its tiles ----------
+    Entry(
+        "total-trades",
+        "Total trades",
+        RECORD,
+        "Every closed trade, counted.",
+        "Count($net, 0)",
+        EVERY_CLOSED_TRADE,
+        "trades",
+        ROUNDINGS["count"],
+        printed_at=(_HOME_COUNT,),
+        tiles=("Total trades",),
+        source="api.home_numbers.numbers (Total trades)",
+    ),
+    Entry(
+        "volume",
+        "Volume",
+        RECORD,
+        "The lots of your option trades added up; with none in lots, the units of every trade.",
+        "If(Gt(Sum($in_lots, 0), 0), Sum($lots, 0), Sum($units, 0))",
+        EVERY_CLOSED_TRADE,
+        "lots or units",
+        ROUNDINGS["count"],
+        printed_at=(_HOME_COUNT,),
+        tiles=("Volume",),
+        source="api.home_numbers.numbers (Volume)",
+    ),
+    Entry(
+        "trading-days",
+        "Trading days",
+        RECORD,
+        "The days you opened a trade on, each counted once.",
+        "Sum($first_of_day, 0)",
+        EVERY_CLOSED_TRADE,
+        "days",
+        ROUNDINGS["count"],
+        printed_at=(_HOME_COUNT,),
+        tiles=("Trading days",),
+        source="api.home_numbers.numbers (Trading days)",
+    ),
+    Entry(
+        "gross-pnl",
+        "Gross P&L",
+        MONEY,
+        "Net P&L plus the charges, each as printed.",
+        "Add(RoundHalfAway(Sum($net, 0)), RoundHalfAway(Sum($charges, 0)))",
+        EVERY_CLOSED_TRADE,
+        "rupees",
+        ROUNDINGS["added"],
+        printed_at=(_HOME_RUPEES,),
+        tiles=("Gross P&L",),
+        source="api.home_numbers.numbers (Gross P&L)",
+    ),
+    Entry(
+        "charges-tile",
+        "Charges",
+        MONEY,
+        "Every closed trade's charges, added up, as what they took from you.",
+        "Sub(0, Sum($charges, 0))",
+        EVERY_CLOSED_TRADE,
+        "rupees",
+        ROUNDINGS["once"],
+        printed_at=(_HOME_RUPEES,),
+        tiles=("Charges",),
+        source="api.home_numbers.charges_of",
+    ),
+    Entry(
+        "best-trade",
+        "Best trade",
+        MONEY,
+        "Your one trade with the biggest result, as its day prints it.",
+        "Max($net_printed, 0)",
+        EVERY_CLOSED_TRADE,
+        "rupees",
+        ROUNDINGS["step"],
+        printed_at=(_HOME_RUPEES,),
+        tiles=("Best trade",),
+        source="api.home_numbers.numbers (Best trade)",
+    ),
+    Entry(
+        "worst-trade",
+        "Worst trade",
+        MONEY,
+        "Your one trade with the smallest result, as its day prints it.",
+        "Min($net_printed, 0)",
+        EVERY_CLOSED_TRADE,
+        "rupees",
+        ROUNDINGS["step"],
+        printed_at=(_HOME_RUPEES,),
+        tiles=("Worst trade",),
+        source="api.home_numbers.numbers (Worst trade)",
+    ),
+    Entry(
+        "biggest-drop",
+        "Biggest drop",
+        MONEY,
+        "The furthest your running result fell from a high it had reached, each trade as printed.",
+        f"Sub(0, Max(Sub(Greater(Max({_RUNNING}, 0), 0), {_RUNNING}), 0))",
+        EVERY_CLOSED_TRADE,
+        "rupees",
+        ROUNDINGS["parts"],
+        printed_at=(_HOME_RUPEES,),
+        tiles=("Biggest drop",),
+        source="mirror.metrics.biggest_drop (over each trade as printed)",
+    ),
+    Entry(
+        "win-loss-ratio",
+        "Win/loss ratio",
+        BEHAVIOUR,
+        "Your average winner, over your average loser.",
+        f"Div({_AVERAGE_WINNER}, {_AVERAGE_LOSER})",
+        SAME_DAY_ONLY,
+        "times",
+        ROUNDINGS["tenth"],
+        tiles=("Win/loss ratio",),
+        source="api.home_numbers.ratio",
+    ),
+    Entry(
+        "average-loss",
+        "Average loss",
+        BEHAVIOUR,
+        "Your losers' results added up, over your losers.",
+        "Mean(If(Lt($net, 0), $net, NaN), 0)",
+        SAME_DAY_ONLY,
+        "rupees",
+        ROUNDINGS["once"],
+        printed_at=(_HOME_RUPEES,),
+        tiles=("Average loss",),
+        source="mirror.metrics.break_even (average_loser)",
+    ),
+    Entry(
+        "profit-factor",
+        "Profit factor",
+        MONEY,
+        "What your winners made, over what your losers lost.",
+        f"Div({_WON}, {_LOST})",
+        EVERY_CLOSED_TRADE,
+        "times",
+        ROUNDINGS["hundredth"],
+        tiles=("Profit factor",),
+        source="api.home_numbers.numbers (Profit factor)",
+    ),
+    Entry(
+        "in-out-average",
+        "In/out average",
+        RECORD,
+        "The middle of every trade's time open, entry to exit.",
+        "Med($hold_seconds, 0)",
+        EVERY_CLOSED_TRADE,
+        "time held",
+        ROUNDINGS["hold"],
+        printed_at=(f'{_HOME}: Figure(f.value, "seconds")|hold',),
+        tiles=("In/out average",),
+        source="api.home_numbers.numbers (In/out average)",
+    ),
+    Entry(
+        "longest-losing-run",
+        "Longest losing run",
+        BEHAVIOUR,
+        "The most losers you had in a row, in the order you opened them.",
+        "Max($loss_run, 0)",
+        SAME_DAY_ONLY,
+        "trades",
+        ROUNDINGS["count"],
+        printed_at=(f'{_HOME}: Figure(f.value, "losses")|count',),
+        tiles=("Longest losing run",),
+        source="mirror.metrics.longest_losing_run",
+    ),
+    # ---------- Home's last 30 trading days ----------
+    Entry(
+        "recent-per-trade",
+        "Per trade, your last 30 trading days and all time",
+        BEHAVIOUR,
+        "The result of the trades in these days, over how many trades they are.",
+        "Div(Sum(If($in_days, $net, 0), 0), Sum($in_days, 0))",
+        SAME_DAY_ONLY,
+        "rupees",
+        ROUNDINGS["once"],
+        printed_at=(
+            f'{_RECENT}: Figure(L.per[0], "rupees")|rupees',
+            f'{_RECENT}: Figure(L.per[1], "rupees")|rupees',
+        ),
+        source="api.home_recent.lately (per)",
     ),
 )
 

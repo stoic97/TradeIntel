@@ -17,7 +17,7 @@ import functools
 from collections import Counter
 from dataclasses import replace
 from datetime import timedelta
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import Decimal
 from statistics import median
 from typing import Any, cast
 
@@ -1381,8 +1381,9 @@ def _summary_words(story: mx.RunStory) -> str:
 
 
 def _of_100(rate: Decimal) -> int:
-    """A rate as out_of_a_hundred writes it, as a whole number: rounded half up."""
-    return int(Decimal(str(rate)).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+    """A rate as out_of_a_hundred writes it, as a whole number: rounded once, from the exact
+    rate."""
+    return formatting.rate_whole(rate)
 
 
 def _math_gap(strike, even) -> dict | None:

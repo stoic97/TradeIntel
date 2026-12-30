@@ -405,7 +405,7 @@ def test_bigger_winner_by_is_the_difference_of_the_two_printed_figures():
 #   Total trades: 7. Trading days, the days they were opened on: 01, 02, 03 and 05 Mar: 4.
 #   Volume: 7 option trades of 1 lot each: 7 lots.
 #   Gross P&L: Net P&L as printed, +₹279 (278.50 half away from zero), and the charges as
-#     printed, 221.50 to ₹222: 279 + 222 = +₹501. Charges: -₹222.
+#     printed, 221.50 to ₹222: 279 + 222 = +₹501. Charges: -221.50, half away from zero: -₹222.
 #   Best trade: r1, +₹560. Worst trade: r4, -₹436.
 #   Biggest drop: the running result, each trade as printed: 275, 835, 555, 655, 219, 280, 280.
 #     The high is 835 (after r1); the lowest after it is 219 (after r4): 835 - 219 = 616, -₹616.
@@ -462,7 +462,7 @@ def test_homes_counts(key, label, exact, printed):
     ("key", "label", "exact", "printed"),
     [
         ("gross-pnl", "Gross P&L", D(501), "+₹501"),
-        ("charges-tile", "Charges", D(-222), "−₹222"),
+        ("charges-tile", "Charges", D("-221.50"), "−₹222"),
         ("best-trade", "Best trade", D(560), "+₹560"),
         ("worst-trade", "Worst trade", D(-436), "−₹436"),
         ("biggest-drop", "Biggest drop", D(-616), "−₹616"),
