@@ -473,6 +473,7 @@ scope/cards/after.html: Figure(30, "minutes")|count
 scope/cards/busiest.html: Figure(days.busiest_trips, unit_noun())|count
 scope/cards/charges.html: Figure(f.left_out, unit_noun())|count
 scope/cards/clock.html: Figure(c.largest.net, "rupees")|rupees
+scope/cards/clock.html: Figure(f.held.count, "positions")|count
 scope/cards/down.html: Figure(after_lots.mean, "lots")|lots if after_lots.mean is not none else "—"
 scope/cards/down.html: Figure(after_strike.rate_percent, "percent")|out_of_a_hundred
 scope/cards/down.html: Figure(days_with_the_condition, "days")|count
@@ -487,6 +488,7 @@ scope/cards/held.html: Figure(f.losers_seconds, "seconds")|hold
 scope/cards/held.html: Figure(f.winners_seconds, "seconds")|hold
 scope/cards/hidden.html: Figure(f.lead.first, "rupees")|rupees_on_a_trade
 scope/cards/hidden.html: Figure(f.lead.second, "rupees")|rupees_on_a_trade
+scope/cards/math.html: Figure(f.held.count, "positions")|count
 scope/cards/math.html: Figure(row.trades, unit_noun())|count
 scope/cards/money.html: Figure(n, unit_noun())|count
 scope/cards/risk.html: Figure(f.nothing, unit_noun())|count
@@ -560,6 +562,7 @@ scope/facts/charges.html: Figure(r.gap, "rupees")|price
 scope/facts/charges.html: Figure(r.ours, "rupees")|price
 scope/facts/charges.html: Figure(r.stated, "rupees")|price
 scope/facts/charges.html: Figure(r.stepped, "rupees")|rupees
+scope/facts/clock.html: Figure(f.held.count, "positions")|count
 scope/facts/down.html: Figure(two_losses.population, unit_noun())|count
 scope/facts/held.html: Figure(f.minimum, unit_noun())|count
 scope/facts/held.html: Figure(f.untimed, "contract-days")|count
@@ -569,8 +572,10 @@ scope/facts/held.html: Figure(r.rate, "percent")|out_of_a_hundred
 scope/facts/held.html: Figure(r.trades, unit_noun())|count
 scope/facts/held.html: Figure(seconds, "seconds")|hold
 scope/facts/hidden.html: Figure(f.draws, "shuffles")|count
+scope/facts/hidden.html: Figure(f.held.count, "positions")|count
 scope/facts/math.html: Figure(book.top_winners.count, "winners")|count
 scope/facts/math.html: Figure(book.top_winners.winners, "winners")|count
+scope/facts/math.html: Figure(f.held.count, "positions")|count
 scope/facts/math.html: Figure(w.decided, unit_noun())|count
 scope/facts/money.html: Figure(f.found.best_median_seconds, "seconds")|hold
 scope/facts/money.html: Figure(f.found.top_holding.longest_seconds, "seconds")|hold
