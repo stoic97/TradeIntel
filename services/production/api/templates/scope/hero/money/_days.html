@@ -1,8 +1,8 @@
 {#- His five best days beside his five worst, under a plain heading (the aha says the sentence):
     the two pages' sums as signed bars, each with its figure and trades in words, then the
     best-days page's picture of the ten on one clock and one rupee scale, its figures shown as
-    its table, or its line on how many days the picture needs. Under five days the best-days
-    page's own line. -#}
+    its table, its line on how many days the picture needs, or the no-times state where one of
+    the ten days has no times. Under five days the best-days page's own line. -#}
 {% from "_components.html" import chart_caption, held_left_out %}
 {% from "scope/hero/_forms.html" import behind %}
 <h2 class="card-title numbers__heading" id="hero-days-title">{{ b.title }}</h2>
@@ -20,6 +20,8 @@
 <div class="hero-days__picture">{{ b.data.picture }}</div>
 {{ chart_caption("day") }}
 {{ behind(b.trades, b.href, b.which) }}
+{%- elif b.data.no_times %}
+{% with f=b.data.f %}{% include "scope/_state.html" %}{% endwith %}
 {%- else %}
 <p class="body-small">The picture of your ten days needs ten trading days. You have <span class="num">{{ Figure(b.data.days_have, "days")|count }}</span>.</p>
 {%- endif %}

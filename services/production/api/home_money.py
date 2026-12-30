@@ -3,10 +3,10 @@
 **No new figure.** Each row is one another page already prints, read from where it reads it:
 
 * **Before charges, Charges, Your result** are Home's Know your numbers trio
-  (``home_numbers.numbers``: the result cut once, the charges cut once, and Before charges their
-  sum), so Scope and Home say the same three figures to the rupee; the result is the one the
-  dial's centre prints (a report on one book prints that book's part of the whole record). The
-  share of a loss the charges are is Home's own (``home_numbers.strip``).
+  (``home_numbers.numbers``: the result cut once, the charges as the charges page prints them,
+  and Before charges their sum), so Scope and Home say the same three figures to the rupee; the
+  result is the one the dial's centre prints (a report on one book prints that book's part of
+  the whole record). The share of a loss the charges are is Home's own (``home_numbers.strip``).
 * **Held past the day, Closed the same day** are the clock screen's two sets
   (``mx.held_past_day``, ``mx.same_day_trips``), printed as parts of the result
   (``trade_list.held_parts``), so the two add up to it and each is its list's Total line.
@@ -108,7 +108,7 @@ def a_trade(wf) -> dict | None:
         return None
     return {
         "charges": wf.per_trade,
-        "before": wf.before / len(wf.included),
+        "before": (wf.before - wf.uncharged_gross) / len(wf.included),
         "largest": wf.steps[0].name if len(wf.steps) > 1 else None,
         "href": CHARGES_PAGE,
     }
