@@ -1,7 +1,13 @@
-{#- Under Home's three KPIs, when the charges in Net P&L are ours: the signed label with what they
-    came to, and one tap for the result before them, with what they leave out. -#}
-{%- set notes_inside = true %}
+{#- Inside the Account progress card's one opener, when the charges in Net P&L are ours: the
+    charges' formula, the signed label with what they came to, what they leave out, the result
+    before them (the old "See before charges" tap's line) and the way to change the brokerage,
+    word for word as the block under the KPIs had them. -#}
+{%- from "_fx.html" import words with context %}
 <div class="hs-charges">
+{{ words("money-line-charges", "Charges") }}
+{{ words("before-charges") }}
 {% include "scope/_calculated_total.html" %}
-{% include "scope/_charges_tap.html" %}
+{% include "scope/_calculated_notes.html" %}
+{% include "scope/_before_line.html" %}
+{%- include "scope/_change_brokerage.html" %}
 </div>

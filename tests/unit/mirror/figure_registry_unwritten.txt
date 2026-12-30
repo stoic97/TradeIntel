@@ -361,6 +361,7 @@ scope/_after_loss_how.html: Figure(f.scratch, unit_noun())|count
 scope/_after_loss_how.html: Figure(tl.comparison, unit_noun())|count
 scope/_after_loss_how.html: Figure(tl.condition, unit_noun())|count
 scope/_after_loss_how.html: Figure(tl.population, unit_noun())|count
+scope/_before_line.html: Figure(calc.before, "rupees")|rupees
 scope/_books_chart.html: Figure(books_chart.instrument_count, "instruments")|count
 scope/_busiest_story.html: Figure(st.book_trades, unit_noun())|count
 scope/_busiest_story.html: Figure(st.held_past_day, unit_noun())|count
@@ -378,7 +379,6 @@ scope/_charges_line.html: Figure(charges.gross, "rupees")|rupees
 scope/_charges_line.html: Figure(charges.net, "rupees")|rupees
 scope/_charges_line.html: Figure(charges.trading_days, "days")|count
 scope/_charges_line.html: Figure(charges.unmatched_days, "days")|count
-scope/_charges_tap.html: Figure(calc.before, "rupees")|rupees
 scope/_clock_book.html: Figure(c.largest.trips, unit_noun())|count
 scope/_clock_book.html: Figure(c.other.trips, unit_noun())|count
 scope/_clock_book.html: Figure(c.trades, unit_noun())|count

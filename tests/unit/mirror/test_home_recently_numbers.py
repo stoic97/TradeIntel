@@ -22,6 +22,7 @@ from services.production.api import scope_map as SM
 from services.production.api import trade_list as TL
 from services.production.api import week_card as W
 from services.production.charges import waterfall
+from services.production.mirror import figure_registry as FR
 from tests.helpers.back_in_b1 import trip
 
 D = Decimal
@@ -529,7 +530,14 @@ SIGNED = [
     "# trade",
     # "trades a day" is signed for part 1's chips; here it labels the same figure.
     "Trades a day",
+    # New with every card's opener (29 Dec 2026), for D9: its label and its file's link.
+    "How it's worked",
+    "›",
+    "Check it yourself ›",
+    "(CSV)",
 ]
+# Inside the opener, each figure's lines are the figure registry's own words (read, never typed).
+SIGNED += [w for e in FR.ENTRIES for w in (e.name, e.plain, f"{e.rows}. {e.rounding}")]
 FIGURES = [
     (re.compile(r"[−+]?₹[\d,]+(\.\d+)?"), "#"),
     (re.compile(r"\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun) "), ""),

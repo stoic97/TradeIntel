@@ -204,12 +204,24 @@ def test_the_list_under_the_dial_says_each_wedges_words(client):
     # Changed by hand (three more lines, 26 Dec 2026): the clock's row names the hour with the most
     # trades, 10:00 (21 against 09:00's 14), beside the hour with the most a trade among those
     # the clock does not hatch, 09:00 (-489 against -631).
+    # Changed by hand (29 Dec 2026): each row's link sits on its name's line as "Scope into it ›",
+    # its full words kept as its accessible name.
     assert rows["clock"] == (
-        "Clock WIDGETOIL options: your most trades were opened at 10:00, −₹631 a trade. "
-        "The most a trade came at 09:00, −₹489. Scope into your clock ›"
+        "Clock Scope into it › WIDGETOIL options: your most trades were opened at 10:00, −₹631 a "
+        "trade. The most a trade came at 09:00, −₹489."
     )
-    assert rows["behaviour"] == "Behaviour Not enough trades yet. Scope into your behaviour ›"
-    assert rows["after-loss"] == "Decisions Not enough trades yet. Scope into your decisions ›"
+    assert rows["behaviour"] == "Behaviour Scope into it › Not enough trades yet."
+    assert rows["after-loss"] == "Decisions Scope into it › Not enough trades yet."
+    labels = {
+        k: m.group(1)
+        for k, v in found
+        if (m := re.search(r'aria-label="([^"]+)">Scope into it ›<', v))
+    }
+    assert labels == {
+        "clock": "Scope into your clock",
+        "behaviour": "Scope into your behaviour",
+        "after-loss": "Scope into your decisions",
+    }
 
 
 # ---------- gate 5: every figure equals the page it opens ----------

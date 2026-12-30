@@ -64,6 +64,7 @@ import html as html_lib
 import json
 import os
 import re
+from collections import Counter
 from decimal import Decimal
 from pathlib import Path
 
@@ -133,7 +134,12 @@ def _check(name: str, figures: list[str]) -> None:
         taken[name] = figures
         SNAPSHOT.write_text(json.dumps(taken, ensure_ascii=False, indent=1) + "\n", "utf-8")
         pytest.skip("snapshot written; commit it only from a checkout of main")
-    assert figures == taken[name], f"{name}: a single-broker review's figures differ from main's"
+    # The same figures as main's, each as often. Not in main's order: the card's "How it's worked
+    # ›" opener (29 Dec 2026) sits on its heading's line and holds what "How the charges were
+    # counted" held at the card's foot, so those lines' figures now come first; none changed.
+    assert Counter(figures) == Counter(taken[name]), (
+        f"{name}: a single-broker review's figures differ from main's"
+    )
 
 
 def test_a_zerodha_files_own_review_is_the_same_as_on_main(client, engine):

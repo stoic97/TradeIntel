@@ -4,6 +4,7 @@
     the server answers, so nothing here needs a script. -#}
 {%- set k = kpis %}
 {%- from "_missing.html" import fix_line %}
+{%- from "_fx.html" import fx, printed with context %}
 <section class="hs-ap on-navy" data-hs-ap id="{{ how.anchor }}" aria-labelledby="hs-ap">
   <div class="hs-ap__head">
     <h2 class="hs-ap__title" id="hs-ap">Account progress{% if how.enough %} <span class="hs-ap__span">{{ how.first_day|day }} – {{ how.last_day|day }}</span>{% endif %}</h2>
@@ -18,6 +19,18 @@
     </div>
     {%- endif %}
   </div>
+  {#- The card's one opener, right-aligned under the chips (on a phone, on the date-range line), so
+      the candles keep the attention (the founder's ruling of 29 Dec 2026). Inside, in this order:
+      each figure the card prints that the registry has written (Net P&L, Batting average and
+      the rest), then the charges: the block that sat under the KPIs, word for word, with the way
+      to change the brokerage. The tiles' ⓘ words moved in. #}
+  {%- call fx(cls="fx--corner fx--hs") %}
+    {{ printed(["home/_account_progress.html"], home=true, notes={
+      "net-pnl": "Before charges: your file has no charges column" if gross_only else none,
+      "win-rate": "Same-day trades: positions held past the day are left out" if k.same_day_basis else none,
+    }, skip=(["win-rate", "break-even"] if k.strike is none else []) + (["average-winner", "average-loser"] if k.ratio is none else [])) }}
+    {%- if calc is defined and calc %}{% include "home/_charges.html" %}{% endif %}
+  {%- endcall %}
   {%- if tid %}
   {%- set icons = {
     "book": '<path d="M3 3.5h4.5a2 2 0 0 1 2 2V13a1.5 1.5 0 0 0-1.5-1.5H3z"/><path d="M13 3.5H8.5a2 2 0 0 0-2 2"/><path d="M9.5 13a1.5 1.5 0 0 1 1.5-1.5h2v-8"/>',
@@ -50,11 +63,11 @@
   {%- endif %}
   <div class="hs-kpis">
     <a class="hs-kpi hs-kpi--net" href="{{ k.net_href }}">
-      <span class="hs-kpi__label">Net P&amp;L{% if gross_only %} <span class="hs-i" title="Before charges: your file has no charges column">ⓘ</span>{% endif %}</span>
+      <span class="hs-kpi__label">Net P&amp;L</span>
       <span class="hs-kpi__fig num num--{{ k.net|tone }}">{{ Figure(k.net, "rupees")|rupees }}</span>
     </a>
     <a class="hs-kpi" href="{{ k.rate_href }}">
-      <span class="hs-kpi__label">Batting average{% if k.same_day_basis %} <span class="hs-i" title="Same-day trades: positions held past the day are left out">ⓘ</span>{% endif %}</span>
+      <span class="hs-kpi__label">Batting average</span>
       <span class="hs-kpi__fig num">{% if k.strike is none %}—{% else %}{{ Figure(k.strike, "percent")|out_of_a_hundred_beside(k.even) }}{% endif %}</span>
       {%- if k.strike is not none and k.even is not none %}
       <span class="hs-gap" aria-hidden="true"><span class="hs-gap__fill" style="width: {{ k.strike }}%"></span><span class="hs-gap__need" style="left: {{ k.even }}%"></span></span>
@@ -66,9 +79,6 @@
       {%- if k.ratio is not none %}<span class="hs-kpi__sub" title="Average win · average loss"><span class="hs-long">avg win </span>{{ Figure(k.winner, "rupees")|rupees(signed=false) }} · <span class="hs-long">avg loss </span>{{ Figure(k.loser, "rupees")|rupees(signed=false) }}</span>{% endif %}
     </a>
   </div>
-  {%- if calc is defined and calc %}
-  {% include "home/_charges.html" %}
-  {%- endif %}
   {%- if finding %}
   <a class="hs-find" href="{{ finding.href }}"><span class="hs-find__label">Your edge</span>{% for s in finding.sides %}{% if not loop.first %}<span class="hs-find__dot" aria-hidden="true">·</span>{% endif %}<span class="hs-find__side">{{ s.label }}: <span class="num hs-ap__tone--{{ s.net|tone }}">{{ Figure(s.net, "rupees")|rupees }}</span></span>{% endfor %}<span class="hs-find__why">Why? ›</span></a>
   {%- endif %}

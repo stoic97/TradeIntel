@@ -1,0 +1,59 @@
+{#- "How it's worked ›": the one place a card says how its figures were counted (the founder's
+    ruling of 29 Dec 2026). One opener per card or section, never one per tile, in one style:
+    grey words at the card's top right, on its header line or the line under it. Closed, it has
+    no box, no border and no button; open, its panel takes the card's full width under its
+    header. Inside: each figure's formula in plain words, the rows it counts and its rounding,
+    read from the figure registry (fx_entry) and never typed here; then whatever the old Notes
+    panel or an ⓘ said about the card, moved word for word (the call block); then "Check it
+    yourself ›", the figure's own rows as a file. A details element, so it opens with no script;
+    a link into it (#before-charges, #what-the-marks-mean) opens it in the browser. -#}
+
+{#- One figure's lines. ``key`` is its registry entry; ``name`` is the card's own word for it, where
+    the card names it; ``note`` is a signed line the card kept about it. A figure with no entry
+    yet says only its note and the lines moved in with it. -#}
+{% macro words(key, name=none, note=none) -%}
+{%- set e = fx_entry(key) -%}
+{%- if e or note %}
+<div class="fx__fig" data-fx-figure="{{ key }}">
+  {%- if name or e %}<p class="fx__name">{{ name or e.name }}</p>{% endif %}
+  {%- if e %}
+  <p class="fx__worked">{{ e.plain }}</p>
+  <p class="fx__how">{{ e.rows }}. {{ e.rounding }}</p>
+  {%- endif %}
+  {%- if note %}<p class="fx__note">{{ note }}</p>{% endif %}
+  {%- if e and key in fx_csv and not (request is defined and fx_filtered(request)) %}
+  <p class="fx__how fx__foot"><a class="link fx__csv" href="/check/{{ key }}.csv" download>{{ fx_check }} <span class="fx__kind">(CSV)</span></a></p>
+  {%- endif %}
+</div>
+{%- endif %}
+{%- endmacro %}
+
+{#- Every registered figure the card's templates print, one ``words`` each. On Home a figure is
+    named as its tile names it (``home``); ``notes`` holds a signed line by entry key; ``skip``
+    the entries of a part the card does not show this time. -#}
+{% macro printed(templates, home=false, notes={}, skip=[]) -%}
+{%- for e in fx_in(*templates) if e.key not in skip %}{{ words(e.key, e.tiles[0] if home and e.tiles else none, notes.get(e.key)) }}{% endfor %}
+{%- endmacro %}
+
+{#- A card's opener. ``key`` names the card's one figure where it has one; a card of several
+    figures calls ``words`` for each inside the call block. -#}
+{% macro fx(key=none, label=fx_label, cls="", id=none) -%}
+<details class="fx{% if cls %} {{ cls }}{% endif %}"{% if key %} data-fx="{{ key }}"{% endif %}{% if id %} id="{{ id }}"{% endif %}>
+  <summary class="fx__open">{{ label }}<span class="fx__chev" aria-hidden="true">›</span></summary>
+  <div class="fx__panel">
+    {%- if key %}{{ words(key) }}{% endif %}
+    {%- if caller is defined %}
+    <div class="fx__moved">{{ caller() }}</div>
+    {%- endif %}
+  </div>
+</details>
+{%- endmacro %}
+
+{#- The page's own opener, at its foot: what belongs to the whole page and to no one card (the
+    five marks' words, which file and version, the pages reached only from here). -#}
+{% macro fx_page(label=fx_page_label) -%}
+<details class="fx fx--corner fx--page" id="how-this-page-was-worked">
+  <summary class="fx__open">{{ label }}<span class="fx__chev" aria-hidden="true">›</span></summary>
+  <div class="fx__panel fx__panel--page">{{ caller() }}</div>
+</details>
+{%- endmacro %}

@@ -1,0 +1,109 @@
+/* A card's "How it's worked ›" opener (_fx.html). Closed it is one
+   line of 12 px muted text, no box, no border, no marker; its tap area reaches 44 px through an
+   invisible ::after, so the line itself adds 16 px. Open, the panel is small muted text. Only
+   existing tokens: --color-faint and --color-ink off navy, Home's --hs-axis on it. */
+.fx { margin: var(--space-1) 0 0; }
+.fx > .fx__open { position: relative; display: flex; width: fit-content; margin-left: auto; align-items: baseline; list-style: none; font: 400 12px/16px var(--font-sans); color: var(--color-faint); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.fx > .fx__open::-webkit-details-marker { display: none; }
+.fx > .fx__open::after { content: ""; position: absolute; inset: -14px -6px; }
+.fx > .fx__open:hover { text-decoration: underline; text-underline-offset: 3px; }
+.fx > .fx__open:focus-visible { outline: 2px solid var(--color-action-blue); outline-offset: 2px; border-radius: 2px; }
+.fx__chev { display: inline-block; margin-left: 4px; transition: transform 150ms var(--ease-out); }
+.fx[open] .fx__chev { transform: rotate(90deg); }
+.fx__panel { min-width: 0; max-width: 34rem; margin-top: var(--space-1); font: 400 12px/18px var(--font-sans); color: var(--color-faint); overflow-wrap: anywhere; }
+.fx__panel p { margin: 0; }
+.fx__worked { color: var(--color-ink); }
+.fx__how + .fx__how { margin-top: 2px; }
+.fx__csv { display: inline-block; font-size: 12px; }
+.fx__kind { color: var(--color-faint); }
+/* On Home's navy card. */
+.on-navy .fx > .fx__open, .on-navy .fx__panel, .on-navy .fx__kind { color: var(--hs-axis, var(--color-on-navy-soft)); }
+.on-navy .fx__worked, .on-navy .fx__csv { color: #FFFFFF; }
+/* What moved in from the old Notes panel: its own signed lines, in the panel's small type. */
+.fx__moved { margin-top: var(--space-3); }
+.fx__moved .body, .fx__moved .body-small, .fx__moved .gross-line, .fx__moved .provenance { font-size: 12px; line-height: 18px; }
+.fx__moved .ladder-words { margin: 0; }
+.fx__panel--page { max-width: 40rem; }
+.fx__panel--page > * + * { margin-top: var(--space-2); }
+.fx--page { margin-top: var(--space-6); }
+.fx--page > .fx__open { margin-left: auto; }
+/* One opener per card, at its top right (fx--corner): its summary on the right edge;
+   opened, the panel takes the card's full width and the summary stays on the right. */
+.fx--corner { margin: 0; }
+.fx--corner > .fx__open { margin-left: auto; }
+.fx--corner > .fx__panel { max-width: none; margin-top: var(--space-2); }
+.fx__moved > * + *, .fx__fig + .fx__fig, .fx__panel .hs-charges > .fx__fig + * { margin-top: var(--space-3); }
+.fx__name { font-weight: 600; color: var(--color-ink); }
+.fx__note { color: var(--color-faint); }
+.fx__foot { margin-top: var(--space-2) !important; }
+/* Home's navy card: under the chips, on the right; on a phone, on the date-range line. */
+.hs-ap > .fx--hs { margin: var(--space-1) 0 0; }
+.on-navy .fx__name { color: #FFFFFF; }
+.fx__panel .hs-charges { display: block; margin: var(--space-2) 0 0; }
+.fx__panel .hs-charges > * + * { margin-top: 2px; }
+.fx__panel .hs-charges .gross-line { color: var(--hs-axis); font-size: 12px; line-height: 18px; }
+.fx__panel .hs-charges .gross-line:first-of-type { color: #FFFFFF; }
+@media (max-width: 599px) {
+  .hs-ap > .fx--hs { order: 1; margin-top: -16px; }
+  .hs-ap > .fx--hs[open] { margin-bottom: var(--space-2); }
+}
+/* A section header with the opener on its line (Home's sections, Scope's money card). */
+.fx-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: var(--space-3); }
+.fx-head > .fx--corner { margin-left: auto; }
+/* Opened, the summary stays on the header's line and the panel takes the line under it. */
+.fx-head > .fx--corner[open], .hs-head > .fx--corner[open] { display: contents; }
+.fx-head > .fx--corner[open] > .fx__open, .hs-head > .fx--corner[open] > .fx__open { margin-left: auto; align-self: baseline; }
+.fx-head > .fx--corner[open] > .fx__panel, .hs-head > .fx--corner[open] > .fx__panel { flex: 1 0 100%; order: 9; margin-top: 0; }
+.hs-head > .fx--corner { align-self: center; }
+.hs-head:has(> .fx--corner[open]) { flex-wrap: wrap; }
+/* Under a card: its mark ("Seen") and its opener share one line; opened, the panel takes the
+   line's full width, under both. */
+.fx-line { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: var(--space-4); }
+.fx-line > .rung-line { margin: 0; }
+.fx-line > .fx { margin: 0 0 0 auto; }
+.fx-line > .fx[open] { flex: 1 0 100%; }
+.story-list .fx-line { margin-top: var(--space-2); }
+.home-money__left-out { margin-top: var(--space-2); }
+.fact__notes > .fx { align-self: center; margin: 0 0 0 auto; }
+.fact__notes > .fx[open] { flex: 1 0 100%; margin-top: var(--space-1); }
+.on-navy .fx__note { color: var(--hs-axis); }
+/* Know your numbers' opener sits beside its "All your numbers" link, not mid-line. */
+.hs-head > .fx--corner { margin-left: auto; }
+/* On a wide card the navy opener's four figures read as a 2 x 2, not one long column. */
+@media (min-width: 600px) {
+  .fx--hs .fx__moved { columns: 2; column-gap: var(--space-8); }
+  .fx--hs .fx__moved > * { break-inside: avoid; margin: 0 0 var(--space-3) !important; }
+}
+.fx__panel .hs-charges .charges-tap__change { margin-top: var(--space-1); }
+.fx__panel .hs-charges .charges-tap__change .link { min-height: 32px; }
+/* On a phone "Know your numbers", its opener and "All your numbers" don't fit one
+   line, and the header wrapped (+4 px, the title on two lines). There the summary sits at the
+   card's right edge on the empty right end of the "General" label's line (77 px, measured: the card's
+   own top to the label's line), so the card keeps its height;
+   the panel still opens in the flow under the header. */
+.fx__open { white-space: nowrap; }
+@media (max-width: 599px) {
+  .hs-numbers { position: relative; }
+  .hs-numbers .hs-head > .fx--corner { display: contents; }
+  .hs-numbers .hs-head > .fx--corner > .fx__open { position: absolute; top: 77px; right: var(--hs-pad); }
+  .hs-numbers .hs-head > .fx--corner > .fx__panel { flex: 1 0 100%; order: 9; margin-top: 0; }
+  .hs-numbers .hs-head > .fx--corner[open] > .fx__panel { padding-top: 36px; }
+}
+/* A hero screen's aha card's one opener (scope/hero/frame.html), last in the card. On a phone it
+   is its own quiet line at the card's foot: -6 px over the split bar's 12 px gap and -10 px into
+   the card's 16 px padding, so the 16 px line adds nothing. From 600 px its summary sits at the
+   card's top right, on the label's line; open, the panel takes the card's foot. */
+.hero-aha { position: relative; }
+.hero-aha > .fx--aha { margin: -6px 0 -10px; }
+.hero-aha > .fx--aha[open] { margin-bottom: 0; }
+@media (min-width: 600px) {
+  .hero-aha > .fx--aha { margin: 0; }
+  .hero-aha > .fx--aha > .fx__open { position: absolute; top: var(--space-4); right: var(--space-4); }
+  .hero-aha:has(> .fx--aha) > .label { padding-right: 128px; }
+}
+/* "Three more to look at": each row's link on its name's line, right-aligned, in the
+   card openers' place and size; it goes to a page, so it keeps .link's own blue (openers that only
+   explain stay grey); the row's tap area stays 44 px through an invisible ::after. */
+.home-rest__head { display: flex; align-items: baseline; justify-content: space-between; column-gap: var(--space-3); }
+.home-rest__head > .home-rest__go { position: relative; flex: none; display: inline; min-height: 0; margin: 0 0 0 auto; font: 400 12px/16px var(--font-sans); white-space: nowrap; }
+.home-rest__head > .home-rest__go::after { content: ""; position: absolute; inset: -14px -6px; }
