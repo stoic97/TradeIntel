@@ -20,15 +20,15 @@ Open **https://staging.scope.plusev.in**. The browser asks for the staging passw
 | # | Do | True when you see |
 |---|---|---|
 | 1 | Sign up: `/signup`, the fresh id, any password, **Create account** | The page headed **Before you upload** ("Your data") |
-| 2 | Consent: read to the end, **Agree and continue** | **Upload your tradebook**, with "Works with: Dhan and Groww (more coming)" |
-| 3 | **Try it with a demo file** | A report opens with **Open your report**, and no error page |
-| 4 | Home, then **Open your report**, then each chapter in turn | Four chapters open, headed **Where your results came from**, **Your patterns**, **Your behaviour**, **What we read**; every figure has words beside it |
-| 5 | Journal | **Your Journals** opens, and one journal opens from it |
-| 6 | **What we read** (chapter 4) | It lists what was read from the file: rows read and rows set aside |
+| 2 | Consent: read to the end, **Agree and continue** | **Which broker do you trade with?**, with the broker chips |
+| 3 | `/upload`, **Try it with a demo file** | Home opens with "This is a demo file, not your trading." and **Open Scope**, and no error page |
+| 4 | Home, then **Open Scope**, then each page it lists in turn | Every page opens, with no error page; every figure has words beside it |
+| 5 | Journal | **Your Journal** opens, and one journal opens from it |
+| 6 | `/account`, **Open** on the demo upload | **What we read**, listing what was read from the file: **Rows we could read** and **Rows set aside** |
 | 7 | Account: `/account` | **Your account**, with **Your uploads** listing the demo |
-| 8 | **Upload new trades**, choose the Dhan export, answer when you downloaded it | The review page **What we read**, with **Rows we could read** and **Trades rebuilt** above zero |
-| 9 | **Add charges**, choose the charges file | The charges page accepts it, and home shows a result after charges |
-| 10 | `/account`, **Read this file again** on the upload | It reads again without asking for a file. Where code changed, the page says "This is the same file, read with newer code" |
+| 8 | **Upload new trades**, choose the Dhan export, answer when you downloaded it | Home opens. Then `/account`, **Open** on the upload: **What we read**, with **Rows we could read** and **Trades rebuilt** above zero. The upload replaces the demo, so the demo is no longer listed |
+| 9 | `/imports/<id>/charges` for the upload | For a Dhan file, **Your charges**, with the charges calculated (no file to add), and Home shows a result after charges. For a broker without calculated charges, **Add charges** takes a file from the broker |
+| 10 | `/account`, **Read this file again** on the upload, where it shows (only on a file read by older code; on a fresh id write "not shown") | It reads again without asking for a file, and the page says "This is the same file, read with newer code" |
 | 11 | `/admin` signed in as an admin id (yours, in a second browser or a private window) | The admin page, with **Running deploy:** showing the version `refresh-staging.sh` printed |
 | 11b | `/admin` signed in as the fresh id | **Not found**: "There is nothing at this address." (404, not a "forbidden" page) |
 | 12 | `/account`, **Delete everything**, tick "I have read this and I want everything deleted.", **Delete everything** | **Deleted**, saying your file, trades, Journals and account are gone. Signing in again with the fresh id fails |
