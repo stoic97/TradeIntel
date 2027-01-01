@@ -28,9 +28,11 @@ GREEN until 19 Dec only (make test on the merged tree, last line):
 
 - [ ] Branch and title carry the ticket id; only this ticket's key appears in the title and commits
 - [ ] RED test commit first, fix second
+- [ ] Bug fix: I searched for the same mistake elsewhere. Found in N other places: … (each fixed here, or named by its ticket number)
 - [ ] `main` merged in; CI `checks` green on that head, its Totals line and the sha pasted above (until 19 Dec also the make test last line)
 - [ ] Hand-calculated fixture for any figure that changed
 - [ ] Touches definitions, consent, never-use words or an engine read? Then "pending research seat"
+- [ ] New figure? Register key: ___
 - [ ] **No trader data** in code, tests, fixtures, commits, screenshots or this description (README rule 1)
 - [ ] Reviewer (not the author):
 - [ ] After merge: PR on the ticket; deploy or data fix noted; Done only when the gate is true on the product
