@@ -120,10 +120,9 @@ def test_the_record_is_one_where_rounding_once_and_per_trade_differ():
     assert SM.printed_sum(FIG, SM.trade_nets(FIG)) == -2
 
 
-def test_net_pnl_is_the_record_cut_once_and_opens_every_trade():
-    tile = _tile(_nums(), "Net P&L")
-    assert tile["fig"].value == -1
-    assert opened(tile["href"])[0] == 5
+def test_the_result_is_the_record_cut_once():
+    # Not a tile since TICKET-1506 (Scope tells the trio); the strip's line and Scope read it.
+    assert _nums()["net"] == -1
 
 
 def test_total_trades_is_the_count_of_the_list_it_opens():
@@ -135,17 +134,17 @@ def test_gross_less_charges_is_net_exactly_and_charges_are_the_charges_pages():
     # By hand: net -1.40, cut -1; charges 20.30 + 15.40 + 12.65 + 9.99 = 58.34; before charges
     # -1.40 + 58.34 = 56.94, cut 56. The charges as the charges page prints them: 56 - (-1) = 57.
     nums = _nums()
-    gross, charges, net = (_tile(nums, k)["fig"].value for k in ("Gross P&L", "Charges", "Net P&L"))
-    assert (gross, charges, net) == (56, -57, -1)
-    assert gross + charges == net
-    # The charges tile opens Where the money went, which prints the same charges in all.
-    assert _tile(nums, "Charges")["href"].startswith("/mirror/fact/charges")
+    gross, charges, net = nums["gross"], nums["charges"], nums["net"]
+    assert (gross, charges, net) == (56, 57, -1)
+    assert gross - charges == net
+    # The charges page prints the same charges in all.
     wf = waterfall.build(ENTRIES, FIG)
     assert charges_view.view(wf, {"trips": FIG})["total"] == 57
 
 
-def test_a_trade_without_charges_is_named_under_the_charges_tile():
-    assert _tile(_nums(), "Charges")["sub"] == "none on 1 trade"
+def test_no_tile_repeats_the_money_trio():
+    labels = [t["label"] for t in _nums()["general"] + _nums()["performance"]]
+    assert not {"Gross P&L", "Charges", "Net P&L"} & set(labels), labels
 
 
 def test_best_and_worst_trade_are_their_trades_printed_figures_and_open_their_days():
@@ -181,20 +180,16 @@ def test_no_charges_column_gives_no_strip_and_says_so():
     N = _numbers()
     nums = N.numbers(FIG, SM.trade_nets(FIG), waterfall.build([], FIG), gross_only=True)
     assert nums["strip"] is None
-    assert _tile(nums, "Charges")["fig"] is None
-    assert _tile(nums, "Net P&L")["info"] == "Before charges: your file has no charges column"
-    assert _tile(nums, "Gross P&L")["fig"].value == _tile(nums, "Net P&L")["fig"].value == -1
+    assert nums["charges"] == 0
+    assert nums["gross"] == nums["net"] == -1
 
 
-def test_nine_tiles_a_column_and_eight_on_a_phone():
+def test_six_and_nine_tiles_and_eight_on_a_phone():
     nums = _nums()
     assert [t["label"] for t in nums["general"]] == [
         "Total trades",
         "Volume",
         "Trading days",
-        "Gross P&L",
-        "Charges",
-        "Net P&L",
         "Best trade",
         "Worst trade",
         "Biggest drop",
@@ -212,8 +207,14 @@ def test_nine_tiles_a_column_and_eight_on_a_phone():
     ]
     core = [t["label"] for t in nums["general"] + nums["performance"] if t["core"]]
     assert len(core) == 8
+    # General's six fill three rows of two, so none is wide; a phone shows its first four.
+    assert [t["label"] for t in nums["general"] if t["core"]] == [
+        "Total trades",
+        "Volume",
+        "Best trade",
+        "Worst trade",
+    ]
     assert [t["label"] for t in nums["general"] + nums["performance"] if t["wide"]] == [
-        "Biggest drop",
         "Longest losing run",
     ]
 

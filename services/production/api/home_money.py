@@ -2,9 +2,9 @@
 
 **No new figure.** Each row is one another page already prints, read from where it reads it:
 
-* **Before charges, Charges, Your result** are Home's Know your numbers trio
+* **Before charges, Charges, Your result** are the trio Home's charges line reads
   (``home_numbers.numbers``: the result cut once, the charges as the charges page prints them,
-  and Before charges their sum), so Scope and Home say the same three figures to the rupee; the
+  and Before charges their sum), so Scope and Home say the same figures to the rupee; the
   result is the one the dial's centre prints (a report on one book prints that book's part of
   the whole record). The share of a loss the charges are is Home's own (``home_numbers.strip``).
 * **Held past the day, Closed the same day** are the clock screen's two sets
