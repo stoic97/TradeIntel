@@ -45,7 +45,8 @@ DESKTOP_ON_MAIN = {  # each page's desktop dial on main before this change (test
     # Changed by hand, with test_phone_dial_list's: the worst days' wedge says the five days' sum
     # as the five day figures printed under it add up.
     # The other days count same-day trades only, since the best-and-worst-days fix.
-    "/mirror/chapter/1": "7dd0b0e2fadb4cb5f9df71f7444847f0093976d9a59b0b15344caf2ae8eb64d7",
+    # Changed by hand, with test_phone_dial_list's (TICKET-1503): "of 4 read" is "of 5 read".
+    "/mirror/chapter/1": "3a824ec625f6b77535cf3ed403090dac7d23b98cd2f4ab91c8b654c31292d04b",
     # Changed by hand: the clock's costliest hour prints the total of the trades it opens.
     "/mirror/chapter/2": "2cbfe3bd42efd688dae223812697b9ce05e2f7feec58ff7abedb5bbd3c2d3fd8",  # held's and strikes' wedges
     "/mirror/chapter/3": "0e9667d6857516233f5c1cd2642be0e90ce8a70a5d5a145753e0857ae9ddddc0",  # TICKET-1214: unworked wedge's words

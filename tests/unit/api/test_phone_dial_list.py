@@ -86,8 +86,11 @@ ON_MAIN = {
     # cut once; the other days are what is left of the whole period beside it.
     "/mirror/chapter/1": [
         # The other days on chapter 1's worst-days wedge count same-day trades only, since the best-and-worst-days fix.
-        "066c43e22e4a094ff0fce5afedefa33c4c1f9d59092be4442e75ea2d11213891",  # phone: 1027 shortens a five-digit best trade
-        "7dd0b0e2fadb4cb5f9df71f7444847f0093976d9a59b0b15344caf2ae8eb64d7",
+        # Changed by hand, both (TICKET-1503, ruled in comment 19499): the reading line counts
+        # every page in the chapter, "of 4 read" is "of 5 read" (twice in each dial: its label and
+        # its centre); with that one swap back each dial hashes to main's pin. Wedges unchanged.
+        "b6fc37805e2aa02e316fff3e39a186ff9bfdc404eaa1149577f45a75b5761492",  # phone: 1027 shortens a five-digit best trade
+        "3a824ec625f6b77535cf3ed403090dac7d23b98cd2f4ab91c8b654c31292d04b",
     ],
     # Chapter 2 reads one more page (TICKET-899): the phone dial's line says "of 5", the desktop
     # dial gains a wedge for The minute before you bought (1001 added the one before it), and the

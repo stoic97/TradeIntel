@@ -2606,7 +2606,7 @@ def chapter_view(n: int, figs: dict[str, dict], read: frozenset[str] | None = No
     items, every = mark_first(items), mark_first(every)
     on_desk = reading_states(
         [f.key for f in c.facts if f.on_desktop_dial], read or frozenset()
-    )  # the ring and its line count the pages the desktop dial draws
+    )  # the desktop ring counts the pages the desktop dial draws
     view: dict[str, Any] = {
         "kind": "chapter",
         "items": items,
@@ -2617,7 +2617,9 @@ def chapter_view(n: int, figs: dict[str, dict], read: frozenset[str] | None = No
     if rows:
         view.update(desktop_items=every, phone_list=rows)
     if read is not None:  # the page passes his reading; the ring replaces the ticks
-        words = read_line(on_desk.count("opened"), len(on_desk))
+        # The line counts every page in the chapter, as "N facts" above the dial does: a page
+        # off both dials still counts once he has read it.
+        words = read_line(states.count("opened"), len(states))
         view["centre"]["readLine"] = words
         view.update(progress=on_phone, progressLabel=words)
         if rows:
