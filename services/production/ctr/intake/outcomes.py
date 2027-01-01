@@ -425,7 +425,7 @@ def check_format(text: str) -> FormatDecision:
         outcome=s.ImportOutcome.REJECTED,
         adapter_id=None,
         looks_like=_describe(header),
-        missing=_first_missing(header) or "the trade-level detail we need",
+        missing=_first_missing(header) or "trade-level detail we need",
     )
 
 
