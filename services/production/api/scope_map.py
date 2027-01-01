@@ -35,7 +35,8 @@ class Fact:
     on_desktop_dial: bool = True
     """Whether it has a wedge on its chapter's desktop dial. Every fact has, as on main; one set
     False is reached from its neighbouring pages and the chapter's list instead, and the desktop
-    dial, its reading line and its ring are drawn as they were without it."""
+    dial and its ring are drawn as they were without it. The dial's reading line still counts it,
+    as it counts every page in the chapter."""
 
 
 @dataclass(frozen=True)
