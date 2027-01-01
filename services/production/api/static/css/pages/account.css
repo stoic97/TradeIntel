@@ -47,9 +47,6 @@
 .ax-head .link, .ax-broker__acts .link, .ax-linkbtn, .ax-up__row .link { display: inline-flex; align-items: center; min-height: var(--tap-min); margin-block: calc((20px - var(--tap-min)) / 2); }
 .ax-dev summary { min-height: var(--tap-min); box-sizing: border-box; padding-block: calc((var(--tap-min) - 20px) / 2); margin-block: calc((20px - var(--tap-min)) / 2); }
 
-@media (max-width: 599px) {
-  .ax-title > p.body { display: none; }
-}
 @media (min-width: 1024px) {
   .ax-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: stretch; }
   .ax-row > .card { height: 100%; }
