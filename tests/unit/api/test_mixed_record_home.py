@@ -5,7 +5,7 @@ per contract per day, no times) and a Trade History file (single trades with the
 Home with no "Know your numbers" and no "Recently": Home left both off whenever any day lacked
 single trades. Read together, the two files make a record whose timed days give single trades,
 and those are what the two sections count, saying the contract-days they leave out in the
-ID strip's words. The money figures (Net P&L, Gross P&L, Charges, the money line) still count
+ID strip's words. The money figures (the result and charges behind the money line) still count
 every closed trade.
 
 The records are made up (tests/helpers/timeless_record.py); every figure was worked by hand from
@@ -20,7 +20,7 @@ their rows before the code was run:
       Worst trade      a BANKNIFTY 52000 PUT, on one of 6 to 9 Apr
       left out         24 contract-days with no times
       last session     Thu 09 Apr, the latest timed day (21 Apr is a Global day)
-      Net P&L          every closed trade, timed or not: the KPI at Home's top, to the rupee
+      the result       every closed trade, timed or not: the KPI at Home's top, to the rupee
 
 [F] ``FULL_TRADE_TEXT`` + ``GLOBAL_TEXT``: the trade-level file covers all twelve days, so every
     Global row is set aside: 24 trades with times, nothing left out.
@@ -151,10 +151,13 @@ def test_recently_says_how_many_contract_days_it_leaves_out(mixed):
 # ---------- gate 3: the money figures count every closed trade ----------
 
 
-def test_net_p_and_l_on_know_your_numbers_is_home_s_kpi_over_every_trade(mixed):
+def test_the_money_line_s_result_is_home_s_kpi_over_every_trade(mixed):
+    # Know your numbers has no Net P&L tile since TICKET-1506: its one line says the result.
     html = mixed.get("/").text
-    _href, net = _tile(_numbers(html), "Net P&L")
-    assert net.endswith(_kpi_net(html)), (net, _kpi_net(html))
+    line = re.search(r'<a class="hs-spot[^"]*" href="/mirror#money">(.*?)</a>', html, re.S)
+    assert line is not None
+    result = re.search(r"of your ([−+]?₹[\d,]+) result", words(line[1]))
+    assert result is not None and result[1] == _kpi_net(html), (words(line[1]), _kpi_net(html))
 
 
 def test_the_money_line_still_reads_every_trade_s_charges(mixed):

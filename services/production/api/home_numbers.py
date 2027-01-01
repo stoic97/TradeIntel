@@ -1,11 +1,15 @@
-"""Home's Know your numbers: General and Performance, nine tiles each, and the charges strip.
+"""Home's Know your numbers: General (six tiles) and Performance (nine), and the charges strip.
 
 Each tile is a link to the trades it counts or the page that counts it. A rupee figure that
 opens a list of trades is that list's total (``scope_map.printed_sum``), so the two agree to the
-rupee; Net P&L is the one exception. Gross P&L, Charges and Net P&L add up exactly: Net is his
-whole-period result cut once (``mx.period_result``), the figure Home's KPI, Scope's dial and After
-charges print; Charges are the charges stored with his trades (the waterfall's, cut once as a
-rupee figure is), and Gross is Net + Charges over the same trades.
+rupee.
+
+The money trio (Gross P&L, Charges, Net P&L) is not a tile: Scope's Where the money went tells
+it (``home_money`` reads it from ``numbers``), and Home says it in the strip's one line that
+opens it. The three add up exactly: Net is his whole-period result cut once
+(``mx.period_result``), the figure Home's KPI, Scope's dial and After charges print; Charges are
+the charges stored with his trades (the waterfall's, cut once as a rupee figure is), and Gross
+is Net + Charges over the same trades.
 
 Batting average, average win and loss, win/loss ratio and longest losing run count same-day
 trades only, as Home's KPIs and Your numbers do (the held-past-the-day ruling); the card says so
@@ -27,7 +31,6 @@ from markupsafe import Markup
 from services.production.api import charges_view, formatting
 from services.production.api import how_you_got_here as how
 from services.production.api import scope_map as SM
-from services.production.ctr.adapters import units
 from services.production.mirror import metrics as mx
 
 TENTH = Decimal("0.1")
@@ -38,9 +41,9 @@ SPARK_MINIMUM = 3
 
 CORE = (
     "Total trades",
-    "Net P&L",
-    "Gross P&L",
-    "Charges",
+    "Volume",
+    "Best trade",
+    "Worst trade",
     "Batting average",
     "Win/loss ratio",
     "Average win",
@@ -149,12 +152,14 @@ def numbers(trips, nets, wf, gross_only: bool, timed=None) -> dict:
     """The two columns and the strip; the template computes nothing.
 
     Net P&L, Gross P&L, Charges and the strip read every closed trade (``everything``); the
-    other tiles read ``timed``, the trades with times, where a record has day-level lines too."""
+    tiles read ``timed``, the trades with times, where a record has day-level lines too. The
+    trio is returned, not drawn: Scope's money beat and the strip say it. ``gross_only`` no
+    longer changes a tile (the KPI above says a file has no charges column); callers still
+    pass it."""
     everything = trips
     trips = everything if timed is None else timed
     # His whole-period result cut once, Home's Net P&L KPI: Gross is it plus the charges cut once.
     net = Decimal(formatting.whole(mx.period_result(t.net for t in everything)))
-    charged = bool(wf.included)
     charges = charges_of(wf)
     gross = net + charges
     same = mx.same_day_trips(trips) or trips
@@ -178,31 +183,12 @@ def numbers(trips, nets, wf, gross_only: bool, timed=None) -> dict:
     median_hold = holds[(len(holds) - 1) // 2] if holds else None
     run = mx.longest_losing_run(same)
     drop = _drop(trips, nets)
-    uncharged = len(everything) - len(wf.included) if charged else 0
     days = len({t.trading_day for t in trips})
+    # Six tiles: three rows of two, the phone's four the first two rows it shows.
     general = [
         _tile("Total trades", Fig(len(trips), "count"), trades_href()),
         _tile("Volume", Fig(volume[0], "count", unit=volume[1], noun=volume[1]), trades_href()),
         _tile("Trading days", Fig(days, "count", noun="trading days"), "/numbers"),
-        # The charges page's "Before charges" is this gross over every trade, but that page
-        # opens from the Charges tile; this tile opens nothing.
-        _tile("Gross P&L", Fig(gross, "rupees"), None),
-        _tile(
-            "Charges",
-            Fig(-charges, "rupees") if charged else None,
-            SM.fact_href("charges", lens=False) if charged else None,
-            sub=f"none on {formatting.count(uncharged)} {units.noun(uncharged)}"
-            if uncharged
-            else None,
-            info=None if charged else "Before charges: your file has no charges column",
-        ),
-        _tile(
-            "Net P&L",
-            Fig(net, "rupees"),
-            trades_href(),
-            info="Before charges: your file has no charges column" if gross_only else None,
-            strong=formatting.tone(net),
-        ),
         _tile(
             "Best trade",
             Fig(nets[best.trip_id], "rupees"),
@@ -220,7 +206,6 @@ def numbers(trips, nets, wf, gross_only: bool, timed=None) -> dict:
             Fig(-drop["value"], "rupees") if drop else None,
             f"/mirror/day/{drop['day']}" if drop and drop["day"] else None,
             sub=f"from {formatting.rupees(drop['from'])}" if drop else None,
-            wide=True,
         ),
     ]
     performance = [
