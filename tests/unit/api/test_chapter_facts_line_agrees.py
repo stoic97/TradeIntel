@@ -18,7 +18,7 @@ import re
 import pytest
 
 from services.production.api import scope_map as S
-from tests.unit.api import figure_pages as P
+from tests.helpers import worlds
 
 PAGES = {1: 5, 2: 7, 3: 7, 4: 3}
 """Pages each chapter lists, from the ticket's description and comment 19496."""
@@ -28,18 +28,10 @@ WEDGES = {1: (3, 4), 2: (3, 7), 3: (2, 7), 4: (3, 3)}
 
 
 @pytest.fixture()
-def reader():
-    from fastapi.testclient import TestClient
-
-    from services.production.api.app import create_app
-
-    app = create_app()
-    client = TestClient(app)
-    P._sign_up(client, app.state.engine, "visitor")
-    P._consent(client)
-    client.post(
-        "/upload/demo", data={"csrf_token": P._token(client, "/upload")}, follow_redirects=False
-    )
+def reader(engine):
+    """A signed-in copy of the shared demo-upload record, as a trader reads it."""
+    client = worlds.client_from(worlds.demo(), engine)
+    assert client is not None
     return client
 
 
@@ -81,22 +73,11 @@ def test_the_dials_keep_their_wedges(reader, n):
     assert counts == sorted(WEDGES[n]), counts
 
 
-def test_a_page_off_the_dial_counts_once_read_and_all_five_read_say_five_of_five():
-    from fastapi.testclient import TestClient
-
-    from services.production.api.app import create_app
-
-    app = create_app()
-    client = TestClient(app)
-    P._sign_up(client, app.state.engine, "visitor")
-    P._consent(client)
-    client.post(
-        "/upload/demo", data={"csrf_token": P._token(client, "/upload")}, follow_redirects=False
-    )
-    assert client.get("/mirror/fact/best-days").status_code == 200
-    page = client.get("/mirror/chapter/1").text
+def test_a_page_off_the_dial_counts_once_read_and_all_five_read_say_five_of_five(reader):
+    assert reader.get("/mirror/fact/best-days").status_code == 200
+    page = reader.get("/mirror/chapter/1").text
     assert "1 of 5 read" in page and "of 4 read" not in page
     for f in S.chapter(1).facts:
-        assert client.get(f"/mirror/fact/{f.key}").status_code == 200
-    page = client.get("/mirror/chapter/1").text
+        assert reader.get(f"/mirror/fact/{f.key}").status_code == 200
+    page = reader.get("/mirror/chapter/1").text
     assert "5 of 5 read" in page, _read_lines(page)
