@@ -36,7 +36,7 @@ def of(sess, imp, trips=None) -> dict | None:
         before = sum((t.gross for t in trips), Decimal(0))
         total = before - sum((t.net for t in trips), Decimal(0))
     return {
-        **_total(sess, imp, charges_view.between(before, before - total)),
+        **_total(sess, imp, charges_view.between(before, before - total), trips),
         "before": before,
         "after": before - total,
         "brokerage_href": f"/imports/{imp.id}/charges" if preset_of(imp) else None,
@@ -51,10 +51,11 @@ def total_only(sess, imp) -> dict | None:
     return _total(sess, imp, record.calculated_total(sess, imp))
 
 
-def _total(sess, imp, total: Decimal) -> dict:
+def _total(sess, imp, total: Decimal, trips=None) -> dict:
     return {
         "total": total,
-        "not_priced": record.not_priced_reasons(sess, imp),
+        # Over the trades the headline counts: the charges page's one count (waterfall.no_charge).
+        "not_priced": record.not_priced_reasons(sess, imp, trips),
         "exercise_left_out": record.exercise_left_out(sess, imp),
         "dhan": charges_words.counts_one_order_a_side(imp.adapter_id),
         "since": charges_words.table_start(),
