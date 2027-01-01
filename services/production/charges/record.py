@@ -236,6 +236,8 @@ def not_priced_reasons(sess: Session, imp: m.Import, trips=None) -> tuple[tuple[
     from services.production.charges import waterfall
 
     trader = sess.get(m.Trader, imp.trader_id)
+    if trader is None:  # an import always has its trader (import.trader_id is not null)
+        return ()
     return waterfall.no_charge(waterfall.load(sess, trader, imp), trips).not_priced
 
 
