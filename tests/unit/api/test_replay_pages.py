@@ -90,7 +90,11 @@ def test_it_states_the_age_cutoff(client, bars):
 
 def test_a_card_shows_no_date_and_no_answer(client, bars):
     send(client)
-    said = words(client.get("/replay/card").text)
+    html = client.get("/replay/card").text
+    # The card itself, from its "Card N of M" label to the end of the page's body. The
+    # header's account chip above it carries the file's own date ("From your file of 01 Jan
+    # 2027"), which is not the card's, so reading the whole page failed every January.
+    said = words(html[html.index('<p class="label label--plain">Card') : html.index("</main>")])
     assert "Take it" in said and "Skip it" in said
     for leak in ("2024", "Jan", "your own entries", "random moment", "moved", "points"):
         assert leak not in said, leak
