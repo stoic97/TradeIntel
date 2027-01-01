@@ -18,10 +18,26 @@ import pytest
 
 from services.production.api import scope_map as SM
 from tests.helpers.read_again import send
-from tests.unit.api.test_desktop_layout import rule
 
 TEMPLATES = Path("services/production/api/templates")
+APP_CSS = Path("services/production/api/static/css/app.css")
+DESKTOP = "@media (min-width: 1024px)"
 CURRENT = r'href="([^"]+)" aria-current="page"'
+
+
+def desktop_nav_rule() -> str:
+    """The body of the desktop media query's ``.bottom-nav`` rule in app.css."""
+    text = APP_CSS.read_text(encoding="utf-8")
+    assert DESKTOP in text, "the desktop layout is one media query in app.css"
+    start = text.index("{", text.index(DESKTOP)) + 1
+    depth, i = 1, start
+    while depth:
+        depth += {"{": 1, "}": -1}.get(text[i], 0)
+        i += 1
+    found = re.search(r"(?:^|\n)\s*\.bottom-nav\s*\{([^}]*)\}", text[start : i - 1])
+    assert found, "no desktop rule for .bottom-nav"
+    return found.group(1)
+
 
 # Gate line 1, the five dial targets as the ticket names them (comment 19471), each with the title
 # its page shows, so a case can't pass on a page that isn't the hero.
@@ -54,7 +70,7 @@ def test_each_hero_screen_marks_scope(client, engine, url, title):
 def test_the_laptop_top_bar_is_the_same_bar():
     """On a laptop the one bar is drawn at the top (desktop media query), so the mark the hero's
     page carries is the laptop's mark too: no second bar exists to mark anything else."""
-    assert "order: -1" in rule(".bottom-nav")
+    assert "order: -1" in desktop_nav_rule()
 
 
 # Gate line 2: every other page keeps its own tab (1350's gate line 6 for the Rules pages; the
