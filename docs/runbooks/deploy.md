@@ -212,7 +212,44 @@ password manager), on port 8001, in `/srv/scope-staging`, with its own database 
 session key. It runs `main`, or any commit `main` already holds; production runs only a
 tag.
 
-Refresh it by hand, as root, right before testing — never on a timer:
+**Each night (TICKET-1442).** At 02:00 India time `scope-staging-refresh.timer` runs
+`/usr/local/sbin/refresh-staging` with no argument, so staging takes the newest `origin/main`
+each night and testers start the day on yesterday's merges. Anything a tester left on staging
+(an upload, a setting, an account the seed file does not list) is gone by morning. The run is
+the same nine steps as a refresh by hand; its output is in `journalctl -u
+scope-staging-refresh`. A night the droplet was down is skipped, never caught up during the day.
+
+**The morning check.** A failed night (no backup, sqlite, `uv sync`, or the 30-minute kill,
+which skips the script's own error line) leaves `scope-staging` stopped, and nothing sends word
+of it off the box. So each morning, before anyone tests, the first person on staging pastes
+this as root on the droplet (it is also the first thing in the release train's step b):
+
+    ( cd /srv/scope || { echo "STOP: not on the server"; exit 1; }
+      stop() { echo "STOP: $1"; exit 1; }
+      systemctl status scope-staging-refresh --no-pager
+      journalctl -u scope-staging-refresh -n 20 --no-pager || stop "cannot read the nightly refresh's journal; run this as root on the droplet"
+      if systemctl is-failed --quiet scope-staging-refresh; then stop "last night's refresh failed (its journal is above): refresh staging by hand before anyone tests"; fi
+      echo "DONE last night's refresh did not fail"
+    )
+
+Expected: the journal ends `Staging is refreshed and running <sha> (origin/main).`, or, while a
+train is pinned, `Staging is pinned (/etc/scope/staging-pin exists): the nightly refresh changed
+nothing.`, then `DONE last night's refresh did not fail`. On `STOP: last night's refresh
+failed`, the journal names the step: fix that, then refresh by hand (below) with no argument,
+or, while a train is being tested, at the train's sha as in step a, and pin again. Staging is
+already down, so nobody is mid-UAT on it. Then `systemctl reset-failed scope-staging-refresh`,
+so tomorrow's check reads tomorrow's night.
+
+**The pin.** While `/etc/scope/staging-pin` exists, the nightly run changes nothing and prints
+one line saying staging is pinned. The founder creates the file in the release train's step a,
+right after staging is refreshed at the train's sha, and removes it in step c, after the tag
+is pushed; both blocks are in those steps, and nobody else sets or removes it.
+
+A refresh by hand never reads the pin, so the founder's own refresh works while a train is
+pinned. Before any refresh by hand, ask whether anyone is mid-UAT, as ever: it replaces
+staging's data at once.
+
+Refresh it by hand, as root:
 
     /srv/scope-staging/deploy/refresh-staging.sh
     /srv/scope-staging/deploy/refresh-staging.sh 09919b5
@@ -239,6 +276,31 @@ newer than production apply at startup, as they do in production. First install 
 the numbered block at the top of the script. Staging is never backed up; it is
 rebuilt from production's backups on every refresh. `deploy/scope-staging.service`
 can write only `/srv/scope-staging/data`.
+
+**Installing the nightly refresh, once (the founder, as root on the droplet).** After a
+refresh by hand to a `main` that holds `deploy/scope-staging-refresh.service` and
+`deploy/scope-staging-refresh.timer`. Enabling the timer starts no refresh: the first runs at
+the next 02:00. `deploy/scope-staging-refresh.service` can write only `/srv/scope-staging`
+and a private `/tmp`, and carries no key.
+
+    ( hostname
+      cd /srv/scope-staging || { echo "STOP: not on the server"; exit 1; }
+      stop() { echo "STOP: $1"; exit 1; }
+      { test -f deploy/scope-staging-refresh.service && test -f deploy/scope-staging-refresh.timer; } || stop "staging's checkout has no nightly units; refresh staging to main by hand first"
+      install -m 755 /srv/scope-staging/deploy/refresh-staging.sh /usr/local/sbin/refresh-staging || stop "the kept copy was not installed"
+      cp deploy/scope-staging-refresh.service deploy/scope-staging-refresh.timer /etc/systemd/system/ || stop "the units were not copied"
+      systemctl daemon-reload || stop "daemon-reload failed"
+      systemctl enable --now scope-staging-refresh.timer || stop "the timer was not enabled"
+      systemctl list-timers scope-staging-refresh.timer --no-pager || stop "list-timers failed"
+      echo "DONE nightly refresh installed on $(hostname)"
+    )
+
+Expected: `list-timers` shows `scope-staging-refresh.timer` with its NEXT run at 20:30 UTC
+(02:00 IST) and `DONE nightly refresh installed`. Record that line on TICKET-1442. The
+nightly run uses the kept copy, not the checkout's script: install it afresh (the `install`
+line above) whenever `deploy/refresh-staging.sh` changes, and copy a changed unit the same
+way, then `systemctl daemon-reload`. To stop the nightly refresh altogether: `systemctl
+disable --now scope-staging-refresh.timer`.
 
 ## The release train — every deploy after the first
 
@@ -331,7 +393,33 @@ checkout and run that copy, and run it again for the refresh back to `main`:
 After the train is tagged, `/usr/local/sbin/refresh-staging` with no argument takes
 `origin/main` again. Install the copy afresh whenever `deploy/refresh-staging.sh` changes.
 
+**Pin staging (the founder, as root on the droplet), right after the refresh at the train's
+sha.** Without the pin the 02:00 run takes `main` that night and replaces the train's staging
+in the middle of UAT. A refresh by hand ignores the pin, so pin after it, never before:
+
+    ( hostname
+      cd /srv/scope-staging || { echo "STOP: not on the server"; exit 1; }
+      stop() { echo "STOP: $1"; exit 1; }
+      install -m 600 -o root -g root /dev/null /etc/scope/staging-pin || stop "the pin was not created; the 02:00 run would replace this train's staging"
+      test -f /etc/scope/staging-pin || stop "no file at /etc/scope/staging-pin after install"
+      echo "DONE staging pinned; the nightly refresh changes nothing until step c removes the pin"
+    )
+
+Expected: the hostname, then `DONE staging pinned`. The pin stays until step c.
+
 ### b. UAT on staging
+
+Each morning of UAT, before testing, the tester pastes the morning check (Staging section) as
+root on the droplet. While the train is pinned the journal's last line says staging is pinned;
+on `STOP: last night's refresh failed`, follow the Staging section before anyone tests.
+
+    ( cd /srv/scope || { echo "STOP: not on the server"; exit 1; }
+      stop() { echo "STOP: $1"; exit 1; }
+      systemctl status scope-staging-refresh --no-pager
+      journalctl -u scope-staging-refresh -n 20 --no-pager || stop "cannot read the nightly refresh's journal; run this as root on the droplet"
+      if systemctl is-failed --quiet scope-staging-refresh; then stop "last night's refresh failed (its journal is above): refresh staging by hand before anyone tests"; fi
+      echo "DONE last night's refresh did not fail"
+    )
 
 The tester works through every ticket on the train against its gate, then the fixed pass
 in `docs/runbooks/uat-smoke.md` on a phone and a laptop. Results go in the loop tracker
@@ -367,6 +455,20 @@ whatever `main` is now: `main` may have moved since the test.
 Expected: `on main`, then `* [new tag]  v2026.11.14 -> v2026.11.14`. A second train the
 same day is `v2026.11.14.2`. Tags are annotated and are never moved or deleted once
 pushed; a wrong tag is fixed by a new one.
+
+**Unpin staging (the founder, as root on the droplet), after the tag is pushed.** From that
+night the 02:00 run takes `main` again. A train split into two tags pins again in the second
+tag's own step a.
+
+    ( hostname
+      cd /srv/scope-staging || { echo "STOP: not on the server"; exit 1; }
+      stop() { echo "STOP: $1"; exit 1; }
+      rm -f /etc/scope/staging-pin || stop "the pin was not removed; staging stays on this train's sha each night"
+      test ! -e /etc/scope/staging-pin || stop "/etc/scope/staging-pin is still there"
+      echo "DONE staging unpinned; the next 02:00 run takes origin/main"
+    )
+
+Expected: the hostname, then `DONE staging unpinned`.
 
 ### d. Deploy the tag
 
