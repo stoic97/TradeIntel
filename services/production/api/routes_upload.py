@@ -307,7 +307,7 @@ def _await_columns(
             decision = oc.FormatDecision(
                 outcome=s.ImportOutcome.REJECTED,
                 looks_like=looks,
-                missing=oc.first_missing(header) or "the trade-level detail we need",
+                missing=oc.first_missing(header) or "trade-level detail we need",
             )
             return again(400, oc.rejection_for(decision))
         headers.append(header)
