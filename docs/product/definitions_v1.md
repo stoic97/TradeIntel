@@ -101,6 +101,7 @@ Strike rate and hold time as one fact, per book, on same-day trades only (sectio
 - **More winners:** the break-even win rate × (winners + losers) − winners, to the nearest whole trade and never below one while the book is short. None when winners made at least what losers lost.
 - **Medians** of rupees and of minutes are each worked out on their own. They describe no single trade.
 - **Populations (TICKET-1371).** The win rate, the average win and loss, the break-even, usual size, the by-hour and by-weekday figures and the after-a-win-or-loss figures read same-day trades only (section 1); the totals Home prints beside them (trades, gross, charges, net, best and worst, the biggest drop) read every closed trade. *Signed (TICKET-1371, comment 19424).*
+- **One side only (TICKET-1448).** A side with at least one trade shows its average and a side with none shows no figure, while win size against loss size, the break-even and every other figure that needs both sides stay hidden until both exist. *Awaiting rikk's signature.*
 - **Minimum:** a book row, or a year of one, with fewer than 30 same-day trades is `INSUFFICIENT_SAMPLE`, "not enough trades to say", and carries no figure but its count. 30 is the framework's standard n_min.
 - **Biggest losers:** losses past ₹1,000, not at it, against the book's other losers. **Closed quickly:** within five minutes, five included. **Top winners:** the biggest tenth, rounded up.
 

@@ -157,32 +157,13 @@ def test_the_printed_rupee_figures_equal_the_arithmetic_worked_by_hand(name):
     assert headline.printed(case["trades"]) == case["printed"]
 
 
-# Disagreements found, each a bug to raise and link on the ticket (a finding is never made to go
-# away by loosening a case). The figure is left out of the comparison below and compared on its
-# own, expected to fail, so the test goes red the day the finding is fixed and the entry must go.
-FINDINGS = {
-    ("a_record_of_one_trade", "average_winner"): "F1",
-    ("a_day_of_only_losses_with_paise", "average_loser"): "F1",
-}
-# F1: Home's "Average win" and "Average loss" tiles read metrics.break_even, which gives nothing
-# unless the record has both a winner and a loser. A trader with winners only sees no average win.
-
-
 @pytest.mark.parametrize("name", NAMES)
 def test_production_equals_the_oracle(name):
     trades = CASES["cases"][name]["trades"]
-    left_out = {figure for case, figure in FINDINGS if case == name}
     ours, theirs = _production(trades), _theirs(trades)
-    for figure in (*left_out, *PRINTED_AS_A_STEP):
+    for figure in PRINTED_AS_A_STEP:
         ours.pop(figure), theirs.pop(figure)
     assert ours == theirs
-
-
-@pytest.mark.parametrize(("name", "figure"), sorted(FINDINGS))
-@pytest.mark.xfail(strict=True, reason="finding F1: no average win or loss with one side empty")
-def test_a_finding_until_it_is_fixed(name, figure):
-    trades = CASES["cases"][name]["trades"]
-    assert _production(trades)[figure] == _theirs(trades)[figure]
 
 
 def test_the_oracle_imports_no_production_code_and_no_shared_helper():
@@ -240,9 +221,6 @@ def test_production_equals_the_oracle_on_generated_books():
         ours, theirs = _production(trades), _theirs(trades)
         for figure in PRINTED_AS_A_STEP:  # F5
             ours.pop(figure), theirs.pop(figure)
-        if not (ours["winners"] and ours["losers"]):  # F1
-            for figure in ("average_winner", "average_loser"):
-                ours.pop(figure), theirs.pop(figure)
         assert ours == theirs
 
     check()

@@ -1065,14 +1065,15 @@ def strike_rate(trips: list[Trip]) -> StrikeRate:
 def break_even(trips: list[Trip]) -> BreakEven:
     """Average loser over average winner plus average loser. Scratches are in neither.
 
-    Needs a winner and a loser: with one side empty there is nothing to balance.
+    Each side's average needs a trade on that side alone. The percent needs both: with one
+    side empty there is nothing to balance.
     """
     wins = [t.net for t in trips if t.is_win]
     losses = [-t.net for t in trips if t.is_loss]
-    if not wins or not losses:
-        return BreakEven(None, None, None)
-    winner = sum(wins, Decimal(0)) / len(wins)
-    loser = sum(losses, Decimal(0)) / len(losses)
+    winner = sum(wins, Decimal(0)) / len(wins) if wins else None
+    loser = sum(losses, Decimal(0)) / len(losses) if losses else None
+    if winner is None or loser is None:
+        return BreakEven(winner, loser, None)
     return BreakEven(winner, loser, _trim(_round(loser / (winner + loser) * 100, "0.1")))
 
 
