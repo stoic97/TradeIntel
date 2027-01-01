@@ -231,9 +231,11 @@ def test_the_two_priced_trades_carry_the_charges_worked_by_hand(client, engine):
 def test_home_says_the_signed_sentences_and_the_hand_worked_rupees(client):
     seen = _home_as_read(client, FILE)
     assert "Charges (calculated, not from your broker): ₹112." in seen
-    # Reworded by TICKET-1205 from the signed "has no charges counted"; for D9 on that ticket.
+    # Reworded by 1205 from the signed "has no charges counted", then by TICKET-1504 to say
+    # "opened before"; for D9.
     assert (
-        "1 trade is before 01 Oct 2024, so its charges aren't included: the rates start that day."
+        "1 trade was opened before 01 Oct 2024, so its charges aren't included: the rates start "
+        "that day."
     ) in seen
     assert (
         "If you placed more than one order to open or close a trade, your brokerage is "
@@ -244,7 +246,7 @@ def test_home_says_the_signed_sentences_and_the_hand_worked_rupees(client):
 def test_home_says_the_signed_plural_sentence(client):
     seen = _home_as_read(client, _file("2024-09-27", BEFORE, "2024-10-01"))
     assert (
-        "2 trades are before 01 Oct 2024, so their charges aren't included: the rates "
+        "2 trades were opened before 01 Oct 2024, so their charges aren't included: the rates "
         "start that day."
     ) in seen
 

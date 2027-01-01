@@ -89,16 +89,19 @@ WHAT_WE_READ = "no — calculated, not from your broker"
 # D9-signed on the Dhan Global Transactions ticket, 19 Dec 2026: his broker's own charges.
 STATED_READ = "yes — your broker's own figures"
 
-# A trade before the rate table starts (charges.compute.BEFORE_TABLE).
-# Reworded from the signed 30 Nov line ("has no charges counted"), which read unclearly; the
-# signed close, "the rates start that day", is kept. New words, for D9 on the ticket.
+# A trade opened before the rate table starts (charges.compute.BEFORE_TABLE): each side is
+# priced on its own date, so a trade opened before it has no calculated charge even when it
+# closed after it, and the line says "opened". Reworded from the signed 30 Nov line ("has no
+# charges counted"), then from "is before"; the signed close, "the rates start that day", is
+# kept. New words, for D9 on the ticket.
 BEFORE_TABLE_ONE = (
-    "1 trade is before {day}, so its charges aren't included: the rates start that day."
+    "1 trade was opened before {day}, so its charges aren't included: the rates start that day."
 )
 
 # As above, the plural.
 BEFORE_TABLE_MANY = (
-    "{n} trades are before {day}, so their charges aren't included: the rates start that day."
+    "{n} trades were opened before {day}, so their charges aren't included: the rates start "
+    "that day."
 )
 
 # The other reasons the pricing step gives for a trade it can't price (charges.compute.WHY),

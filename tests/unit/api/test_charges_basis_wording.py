@@ -44,10 +44,12 @@ NET = "Result is net."
 OLD_GROSS_CLAUSE = "Result is gross — your export carries no charges"
 OLD_NOTE = "no charges counted"
 ONE_BEFORE = (
-    "1 trade is before 01 Oct 2024, so its charges aren't included: the rates start that day."
+    "1 trade was opened before 01 Oct 2024, so its charges aren't included: the rates start "
+    "that day."
 )
 TWO_BEFORE = (
-    "2 trades are before 01 Oct 2024, so their charges aren't included: the rates start that day."
+    "2 trades were opened before 01 Oct 2024, so their charges aren't included: the rates "
+    "start that day."
 )
 
 

@@ -210,45 +210,33 @@ def told(trader: m.Trader) -> None:
     trader.charges_told_at = datetime.now(UTC)
 
 
-def not_priced_count(sess: Session, imp: m.Import) -> int:
-    """How many trades the rate table does not price, for any reason: no charges counted."""
-    return len(
-        set(
-            sess.scalars(
-                select(m.TripCharge.trip_row_id).where(
-                    m.TripCharge.import_id == imp.id, m.TripCharge.source == "not_priced"
-                )
-            )
-        )
-    )
+def not_priced_count(sess: Session, imp: m.Import, trips=None) -> int:
+    """How many trades the rate table does not price, for any reason: no charges counted. A
+    trade is its position's legs together (``waterfall.no_charge``, the one count)."""
+    return sum(n for _why, n in not_priced_reasons(sess, imp, trips))
 
 
-def _first(whys: set[str | None]) -> str:
+def first_reason(whys: set[str | None]) -> str:
     """One reason for a trip or trade with several rows or legs: the first said."""
     said = {UNSAID if w is None else w for w in whys}
     return next((w for w in SAID_IN if w in said), UNSAID)
 
 
-def _in_order(counts: dict[str, int]) -> tuple[tuple[str, int], ...]:
+def in_order(counts: dict[str, int]) -> tuple[tuple[str, int], ...]:
     return tuple((w, counts[w]) for w in SAID_IN if counts.get(w))
 
 
-def not_priced_reasons(sess: Session, imp: m.Import) -> tuple[tuple[str, int], ...]:
+def not_priced_reasons(sess: Session, imp: m.Import, trips=None) -> tuple[tuple[str, int], ...]:
     """How many trades the rate table does not price, by the reason the pricing step stored
     with each (``compute.WHY``, or ``UNSAID`` for one stored before it was kept), in the order
-    the pages say them. They sum to ``not_priced_count``."""
-    by_trip: dict[int, set[str | None]] = {}
-    for trip_row_id, why in sess.execute(
-        select(m.TripCharge.trip_row_id, m.TripCharge.component).where(
-            m.TripCharge.import_id == imp.id, m.TripCharge.source == "not_priced"
-        )
-    ):
-        by_trip.setdefault(trip_row_id, set()).add(why)
-    counts: dict[str, int] = {}
-    for whys in by_trip.values():
-        why = _first(whys)
-        counts[why] = counts.get(why, 0) + 1
-    return _in_order(counts)
+    the pages say them, over ``trips`` (the whole import where None). Read from
+    ``waterfall.no_charge``, the one count of the trades with no calculated charge, so every
+    page says the charges page's number: a trade is its position's legs together, never a leg
+    counted on its own."""
+    from services.production.charges import waterfall
+
+    trader = sess.get(m.Trader, imp.trader_id)
+    return waterfall.no_charge(waterfall.load(sess, trader, imp), trips).not_priced
 
 
 def exercise_left_out(sess: Session, imp: m.Import) -> int:
@@ -320,11 +308,11 @@ def basis_of(sess: Session, imp: m.Import | None, rows: list[m.Trip]) -> Basis:
         if "none" in sources:
             gross += 1
         elif "not_priced" in sources:
-            why = _first(trade_whys[trade])
+            why = first_reason(trade_whys[trade])
             unpriced[why] = unpriced.get(why, 0) + 1
         else:
             net += 1
-    return Basis(net, _in_order(unpriced), gross)
+    return Basis(net, in_order(unpriced), gross)
 
 
 def calculated_total(sess: Session, imp: m.Import) -> Decimal:

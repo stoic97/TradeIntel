@@ -84,10 +84,45 @@ class TripCharge:
     components: dict[str, Decimal] = field(default_factory=dict)
     own_label: str | None = None
     """The "own" step's name, his broker's own charges, where it has one (``own_name``)."""
+    why: str | None = None
+    """Why the rate table can't price a left-out trade, as the pricing step stored it
+    (``compute.WHY`` or ``record.UNSAID``); None where nothing gave it any charge."""
 
     @property
     def total(self) -> Decimal:
         return sum(self.components.values(), ZERO)
+
+
+@dataclass(frozen=True)
+class NoCharge:
+    """The trades with no calculated charge: those the rate table can't price, by reason in the
+    order the pages say them, and those nothing gave any charge."""
+
+    not_priced: tuple[tuple[str, int], ...]
+    none: int
+
+    @property
+    def total(self) -> int:
+        return sum(n for _why, n in self.not_priced) + self.none
+
+
+def no_charge(entries: Iterable[TripCharge], trips: list[mx.Trip] | None = None) -> NoCharge:
+    """How many trades have no calculated charge, over the trades shown (every trade of the
+    import where ``trips`` is None). The one count: the charges page, Home's See before charges
+    and every line on what the rate table leaves out read it. A trade is its
+    position's legs together, as every money figure reads it, never a leg on its own."""
+    entries = list(entries)
+    shown = {e.trip_id for e in entries} if trips is None else {t.trip_id for t in trips}
+    whys: dict[str, int] = {}
+    none = 0
+    for e in entries:
+        if e.trip_id not in shown or e.source not in LEFT_OUT:
+            continue
+        if e.why is None:
+            none += 1
+        else:
+            whys[e.why] = whys.get(e.why, 0) + 1
+    return NoCharge(statement_record.in_order(whys), none)
 
 
 @dataclass(frozen=True)
@@ -146,6 +181,7 @@ def load(sess: Session, trader: m.Trader, imp: m.Import | None) -> list[TripChar
         first = legs[0]
         sources: set[str] = set()
         parts: dict[str, Decimal] = {}
+        whys: set[str | None] = set()
         for leg in legs:
             rows = stored.get(leg.id, [])
             source = (
@@ -154,6 +190,8 @@ def load(sess: Session, trader: m.Trader, imp: m.Import | None) -> list[TripChar
                 else rows[0].source
             )
             sources.add(source)
+            if source == "not_priced":
+                whys.update(r.component for r in rows)
             if source == "calculated":
                 for r in rows:
                     # a calculated row is one component with its amount (models.TripCharge)
@@ -162,7 +200,12 @@ def load(sess: Session, trader: m.Trader, imp: m.Import | None) -> list[TripChar
             elif source in ("tradebook", "statement"):
                 key = "tradebook" if source == "tradebook" else "own" if own_label else "file"
                 parts[key] = parts.get(key, ZERO) + leg.fees
+        why = None
         if sources & LEFT_OUT:
+            # One leg nothing charged leaves the trade with none; else the rate table's reason,
+            # one for the trade (record.basis_of reads a trade the same way).
+            if "none" not in sources:
+                why = statement_record.first_reason(whys)
             source, parts = "none", {}
         elif sources == {"calculated"}:
             source = "calculated"
@@ -178,6 +221,7 @@ def load(sess: Session, trader: m.Trader, imp: m.Import | None) -> list[TripChar
                 source=source,
                 components=parts,
                 own_label=own_label if "own" in parts else None,
+                why=why,
             )
         )
     return _his_file(sess, trader, imp, out)
@@ -212,8 +256,9 @@ def build(entries: Iterable[TripCharge], trips: list[mx.Trip] | None) -> Waterfa
     shown = {e.trip_id for e in entries} if trips is None else {t.trip_id for t in trips}
     mine = [e for e in entries if e.trip_id in shown]
     kept = [e for e in mine if e.source not in LEFT_OUT]
+    left_out = no_charge(mine).total  # the one count of the trades with no calculated charge
     if not kept:
-        return Waterfall(ZERO, (), ZERO, (), len(mine))
+        return Waterfall(ZERO, (), ZERO, (), left_out)
     totals: dict[str, Decimal] = {}
     charged: dict[str, set[str]] = {}
     names = dict(NAMES)
@@ -239,6 +284,6 @@ def build(entries: Iterable[TripCharge], trips: list[mx.Trip] | None) -> Waterfa
         steps=steps,
         after=mx.period_result(e.gross - (ZERO if e.source in LEFT_OUT else e.total) for e in mine),
         included=tuple(e.trip_id for e in kept),
-        left_out=len(uncharged),
+        left_out=left_out,
         uncharged_gross=sum((e.gross for e in uncharged), ZERO),
     )

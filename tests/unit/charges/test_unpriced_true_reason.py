@@ -83,7 +83,8 @@ SENSEX_OPTION = [
 
 # The words, typed by hand. The first two are the earlier ticket's (pending D9 there).
 BEFORE_ONE = (
-    "1 trade is before 01 Oct 2024, so its charges aren't included: the rates start that day."
+    "1 trade was opened before 01 Oct 2024, so its charges aren't included: the rates start "
+    "that day."
 )
 SEGMENT_ONE = (
     "1 trade's charges aren't included: the rate table has no rate for its segment on its exchange."
