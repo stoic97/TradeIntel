@@ -2690,6 +2690,13 @@ class PeakFall:
     first: int  # the position in ``points`` of the first trade in the fall; -1 when none
     last: int  # the position of the bottom trade; -1 when none
 
+    @property
+    def peak(self) -> Decimal:
+        """His running net at the peak the fall started from, exact: 0 when the fall starts at
+        the start of his file or there is no fall. Home's chart draws his high from the same
+        running net, so one peak is one figure wherever it is printed."""
+        return self.points[self.first - 1][1] if self.first >= 1 else Decimal(0)
+
 
 def fall_from_peak(trips: list[Trip]) -> PeakFall:
     """The deepest fall of his running net from a peak, with the days below it and the day back.

@@ -19,12 +19,11 @@ from __future__ import annotations
 
 from collections import defaultdict
 from dataclasses import dataclass
-from dataclasses import replace as dc_replace
 from decimal import ROUND_HALF_UP, Decimal
 
 from markupsafe import Markup
 
-from services.production.api import charges_view, formatting
+from services.production.api import charges_view, formatting, peak_fall
 from services.production.api import how_you_got_here as how
 from services.production.api import scope_map as SM
 from services.production.ctr.adapters import units
@@ -93,16 +92,17 @@ def _trade_note(t) -> str:
 
 
 def _drop(trips, nets) -> dict | None:
-    """His biggest drop, on each trade as printed, as Home's chart prints it: the step from the
-    high it fell from, and the day it reached its low."""
-    printed = [dc_replace(t, net=nets[t.trip_id]) for t in trips]
-    drop = mx.running_result(printed).drop
-    if not drop.value:
+    """His biggest drop as the money page prints his max drawdown (``peak_fall``): the fall, its
+    trades at their one figure added up; the peak it fell from, his exact running net after
+    charges there, which Home's chart draws "Your high" from, so one peak prints one figure; and
+    the day it reached its low."""
+    fall = mx.fall_from_peak(trips)
+    if not fall.trip_ids:
         return None
     return {
-        "value": -formatting.printed_parts([-drop.value], start=drop.from_value)[0],
-        "from": drop.from_value,
-        "day": how._day_closed(printed, drop.to_day),
+        "value": peak_fall.printed(fall, trips, nets),
+        "from": fall.peak,
+        "day": how._day_closed(trips, fall.to_day),
     }
 
 
